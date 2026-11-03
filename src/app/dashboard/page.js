@@ -279,7 +279,7 @@ export default function DashboardPage() {
     <AppLayout>
       <PageHeader
         title={`${currentUser?.role || "Staff"} Dashboard`}
-        subtitle={`Welcome, ${currentUser?.name || "Staff Member"}. Viewing data permitted for ${currentUser?.role || "your role"}.`}
+        subtitle={`Welcome, ${currentUser?.name || "Staff Member"}. Viewing data permitted for 123 ${currentUser?.role || "your role"}.`}
         actions={renderHeaderActions()}
       />
 
@@ -287,8 +287,8 @@ export default function DashboardPage() {
       {canViewSettings && (
         <div
           className={`p-4 rounded-xl mb-6 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${isGoogleConnected
-              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-              : "bg-amber-50 border-amber-200 text-amber-900"
+            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+            : "bg-amber-50 border-amber-200 text-amber-900"
             }`}
         >
           <div className="flex items-center gap-3">
