@@ -4,7 +4,8 @@ import { storageService } from "@/services/storageService";
 export async function GET() {
   try {
     const users = await storageService.getUsers();
-    return NextResponse.json({ success: true, data: users });
+    const sanitized = users.map(({ password, ...u }) => u);
+    return NextResponse.json({ success: true, data: sanitized });
   } catch (err) {
     console.error("GET /api/users error:", err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

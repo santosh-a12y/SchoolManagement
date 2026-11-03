@@ -286,11 +286,10 @@ export default function DashboardPage() {
       {/* Cloud Sync Status Banner (Only visible to Administrators with Settings permission) */}
       {canViewSettings && (
         <div
-          className={`p-4 rounded-xl mb-6 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${
-            isGoogleConnected
+          className={`p-4 rounded-xl mb-6 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${isGoogleConnected
               ? "bg-emerald-50 border-emerald-200 text-emerald-900"
               : "bg-amber-50 border-amber-200 text-amber-900"
-          }`}
+            }`}
         >
           <div className="flex items-center gap-3">
             {isGoogleConnected ? (
@@ -383,9 +382,8 @@ export default function DashboardPage() {
           {/* Recent Fee Payments (Visible only if user has fee access) */}
           {canViewFees && (
             <div
-              className={`${
-                canViewStudents ? "lg:col-span-2" : "lg:col-span-3"
-              } bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden`}
+              className={`${canViewStudents ? "lg:col-span-2" : "lg:col-span-3"
+                } bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden`}
             >
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
@@ -452,9 +450,8 @@ export default function DashboardPage() {
           {/* Class Enrollment Breakdown (Visible only if user has student access) */}
           {canViewStudents && (
             <div
-              className={`${
-                canViewFees ? "lg:col-span-1" : "lg:col-span-3"
-              } bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4`}
+              className={`${canViewFees ? "lg:col-span-1" : "lg:col-span-3"
+                } bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4`}
             >
               <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
                 <div>

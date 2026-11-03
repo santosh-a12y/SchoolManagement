@@ -8,7 +8,8 @@ export async function GET(req, { params }) {
     if (!user) {
       return NextResponse.json({ success: false, error: "User not found" }, { status: 404 });
     }
-    return NextResponse.json({ success: true, data: user });
+    const { password, ...sanitized } = user;
+    return NextResponse.json({ success: true, data: sanitized });
   } catch (err) {
     console.error("GET /api/users/[id] error:", err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });

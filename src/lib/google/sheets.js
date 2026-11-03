@@ -1,5 +1,6 @@
 import { google } from "googleapis";
 import { getGoogleAuthClient } from "./auth.js";
+import { encryptRecord, decryptRecord } from "../security.js";
 
 /**
  * Google Sheets Service Wrapper
@@ -110,6 +111,15 @@ export const WORKSHEET_HEADERS = {
     "createdAt",
     "updatedAt",
   ],
+};
+
+/**
+ * Sensitive fields to automatically encrypt before saving to Google Sheets
+ * and decrypt upon fetching back into the application.
+ */
+export const ENCRYPTED_WORKSHEET_FIELDS = {
+  Students: ["residentialAddress", "emergencyContact"],
+  FeePayments: ["transactionRef"],
 };
 
 /**
@@ -235,6 +245,8 @@ export async function getWorksheetData(sheetId, worksheetName) {
       .catch((err) => console.warn("Could not write missing headers:", err.message));
   }
 
+  const encryptedFields = ENCRYPTED_WORKSHEET_FIELDS[worksheetName] || [];
+
   const data = dataRows
     .map((row) => {
       const obj = {};
@@ -247,7 +259,7 @@ export async function getWorksheetData(sheetId, worksheetName) {
         }
         obj[cleanKey] = val;
       });
-      return obj;
+      return encryptedFields.length > 0 ? decryptRecord(obj, encryptedFields) : obj;
     })
     .filter((obj) => Object.values(obj).some((v) => v !== "" && v !== null && v !== undefined));
 
@@ -276,9 +288,12 @@ export async function appendWorksheetRow(sheetId, worksheetName, rowObject) {
   // Ensure sheet tab exists
   await ensureWorksheetExists(sheetId, worksheetName);
 
-  const expectedHeaders = WORKSHEET_HEADERS[worksheetName] || Object.keys(rowObject);
+  const encryptedFields = ENCRYPTED_WORKSHEET_FIELDS[worksheetName] || [];
+  const processedObject = encryptedFields.length > 0 ? encryptRecord(rowObject, encryptedFields) : rowObject;
+
+  const expectedHeaders = WORKSHEET_HEADERS[worksheetName] || Object.keys(processedObject);
   const rowValues = expectedHeaders.map((header) => {
-    return formatCellForGoogleSheets(rowObject[header]);
+    return formatCellForGoogleSheets(processedObject[header]);
   });
 
   // Check if header row exists
@@ -330,12 +345,14 @@ export async function setWorksheetData(sheetId, worksheetName, recordsArray) {
   // Ensure sheet tab exists
   await ensureWorksheetExists(sheetId, worksheetName);
 
+  const encryptedFields = ENCRYPTED_WORKSHEET_FIELDS[worksheetName] || [];
   const headers = WORKSHEET_HEADERS[worksheetName] || (recordsArray[0] ? Object.keys(recordsArray[0]) : []);
   const rows = [headers];
 
   recordsArray.forEach((item) => {
+    const processedItem = encryptedFields.length > 0 ? encryptRecord(item, encryptedFields) : item;
     const row = headers.map((h) => {
-      return formatCellForGoogleSheets(item[h]);
+      return formatCellForGoogleSheets(processedItem[h]);
     });
     rows.push(row);
   });

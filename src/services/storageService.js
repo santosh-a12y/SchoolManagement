@@ -11,6 +11,7 @@ import appConfig from "../config/appConfig.js";
 import { generateReceiptNumber, parseBoolean } from "../lib/utils.js";
 import { calculateGrade } from "../lib/formatters.js";
 import { DEFAULT_USERS } from "../lib/permissions.js";
+import { hashPassword, verifyPassword, isPasswordHashed } from "../lib/security.js";
 
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "school_database.json");
 
@@ -610,12 +611,15 @@ function parseUserPermissions(permissions) {
  * Format user record for Google Sheets storage
  */
 function formatUserForSheet(u) {
+  const plainOrHash = u.password || "staff123";
+  const securePassword = isPasswordHashed(plainOrHash) ? plainOrHash : hashPassword(plainOrHash);
+
   return {
     id: u.id,
     name: u.name || "Staff Member",
     username: u.username || (u.email ? u.email.split("@")[0] : u.id) || "",
     email: u.email || "",
-    password: u.password || "staff123",
+    password: securePassword,
     role: u.role || "Staff",
     permissions: Array.isArray(u.permissions)
       ? JSON.stringify(u.permissions)
@@ -1970,12 +1974,15 @@ export const storageService = {
       userData.username?.trim().toLowerCase() ||
       (!isEmail && rawEmailOrUser ? rawEmailOrUser : email ? email.split("@")[0] : `staff_${Date.now().toString(36)}`);
 
+    const rawPassword = userData.password?.trim() || "staff123";
+    const hashedPassword = hashPassword(rawPassword);
+
     const newUser = {
       id: userData.id || `usr-${Date.now().toString(36)}`,
       name: userData.name?.trim() || "Staff Member",
       username,
       email,
-      password: userData.password?.trim() || "staff123",
+      password: hashedPassword,
       role: userData.role?.trim() || "Staff",
       permissions: Array.isArray(userData.permissions)
         ? userData.permissions
@@ -2050,9 +2057,19 @@ export const storageService = {
     );
 
     if (!user) return null;
-    if (user.password && user.password !== cleanPass) {
+    if (!verifyPassword(cleanPass, user.password)) {
       return null;
     }
+
+    // Auto-upgrade legacy plaintext password in background if it wasn't hashed yet
+    if (user.password && !isPasswordHashed(user.password)) {
+      try {
+        await this.updateUser(user.id, { password: cleanPass });
+      } catch (err) {
+        console.warn("Could not upgrade user password hash:", err.message);
+      }
+    }
+
     return {
       id: user.id,
       name: user.name,
@@ -2065,6 +2082,15 @@ export const storageService = {
   },
 
   async updateUser(id, userData) {
+    const userUpdates = { ...userData };
+    if (userUpdates.password !== undefined) {
+      if (!userUpdates.password) {
+        delete userUpdates.password;
+      } else if (!isPasswordHashed(userUpdates.password)) {
+        userUpdates.password = hashPassword(userUpdates.password);
+      }
+    }
+
     if (isGoogleSheetsConfigured()) {
       const liveUsers = await this.getUsers();
       const index = liveUsers.findIndex((u) => u.id === id);
@@ -2074,11 +2100,11 @@ export const storageService = {
 
       const updated = {
         ...liveUsers[index],
-        ...userData,
-        permissions: Array.isArray(userData.permissions)
-          ? userData.permissions
-          : userData.permissions !== undefined
-          ? parseUserPermissions(userData.permissions)
+        ...userUpdates,
+        permissions: Array.isArray(userUpdates.permissions)
+          ? userUpdates.permissions
+          : userUpdates.permissions !== undefined
+          ? parseUserPermissions(userUpdates.permissions)
           : liveUsers[index].permissions,
         updatedAt: new Date().toISOString(),
       };
@@ -2112,7 +2138,7 @@ export const storageService = {
 
     const updated = {
       ...db.users[index],
-      ...userData,
+      ...userUpdates,
       updatedAt: new Date().toISOString(),
     };
 

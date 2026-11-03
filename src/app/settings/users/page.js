@@ -82,8 +82,8 @@ export default function UsersPage() {
   const handleOpenEditModal = (user) => {
     setEditingUser(user);
     setFormName(user.name || "");
-    setFormEmail(user.email || "");
-    setFormPassword(user.password || "");
+    setFormEmail(user.email || user.username || "");
+    setFormPassword("");
     setFormRole(user.role || "");
     setFormStatus(user.status || "Active");
     setSelectedPermissions(Array.isArray(user.permissions) ? [...user.permissions] : []);
@@ -173,11 +173,16 @@ export default function UsersPage() {
         name: formName.trim(),
         email: isEmail ? rawId : "",
         username: !isEmail && rawId ? rawId : undefined,
-        password: formPassword.trim() || (editingUser?.password || "staff123"),
         role: formRole.trim(),
         status: formStatus,
         permissions: selectedPermissions,
       };
+
+      if (formPassword.trim()) {
+        payload.password = formPassword.trim();
+      } else if (!editingUser) {
+        payload.password = "staff123";
+      }
 
       let res;
       if (editingUser) {
@@ -493,7 +498,7 @@ export default function UsersPage() {
                 onChange={(e) => setFormPassword(e.target.value)}
                 helperText={
                   editingUser
-                    ? "Leave as is or type a new password to update this user's portal credentials."
+                    ? "Leave blank to keep existing password, or enter a new password to update."
                     : "Default initial password is 'staff123'. Staff can use this to sign in."
                 }
               />
