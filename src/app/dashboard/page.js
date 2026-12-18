@@ -156,7 +156,8 @@ export default function DashboardPage() {
     );
   }
 
-  const isGoogleConnected = data?.status?.mode === "google_sheets";
+  const isPostgresConnected =
+    data?.status?.mode === "neon_postgres" || Boolean(data?.status?.isConfigured);
 
   // Construct metric tiles based STRICTLY on accessed data permissions
   const metricTiles = [];
@@ -283,40 +284,34 @@ export default function DashboardPage() {
         actions={renderHeaderActions()}
       />
 
-      {/* Cloud Sync Status Banner (Only visible to Administrators with Settings permission) */}
+      {/* Database Connection Status Banner (Only visible to Administrators with Settings permission) */}
       {canViewSettings && (
         <div
-          className={`p-4 rounded-xl mb-6 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${isGoogleConnected
-            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-            : "bg-amber-50 border-amber-200 text-amber-900"
-            }`}
+          className={`p-4 rounded-xl mb-6 border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs ${
+            isPostgresConnected
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-blue-50 border-blue-200 text-blue-900"
+          }`}
         >
           <div className="flex items-center gap-3">
-            {isGoogleConnected ? (
-              <Cloud className="w-5 h-5 text-emerald-600 shrink-0" />
-            ) : (
-              <Database className="w-5 h-5 text-amber-600 shrink-0" />
-            )}
+            <Database className="w-5 h-5 text-emerald-600 shrink-0" />
             <div className="text-xs">
               <div className="font-bold">
-                {isGoogleConnected
-                  ? "Google Sheets Live Cloud Sync Active"
-                  : "Running in Offline / Demo Mode (Server Persistent JSON)"}
+                {isPostgresConnected
+                  ? "Neon PostgreSQL Live Database Active"
+                  : "Running in Local Mode (JSON Fallback)"}
               </div>
               <div className="text-slate-600 mt-0.5">
-                {isGoogleConnected
-                  ? `All student data, marks, and fees are synchronized with spreadsheet ${data?.status?.sheetId}`
-                  : "All records are permanently stored locally. Connect your Google Sheets service account in Settings to sync to the cloud."}
+                {isPostgresConnected
+                  ? `Connected to Neon PostgreSQL${data?.status?.host ? ` (${data.status.host})` : ""} · Media: ${data?.status?.storage?.provider || "Local Fallback"}`
+                  : "Set DATABASE_URL in your environment (or .env.local) to connect Neon PostgreSQL and SUPABASE_URL for Supabase Storage."}
               </div>
             </div>
           </div>
 
           <Link href="/settings">
-            <Button
-              variant={isGoogleConnected ? "outline" : "secondary"}
-              size="sm"
-            >
-              {isGoogleConnected ? "View Connection" : "Connect Google Sheets"}
+            <Button variant="outline" size="sm">
+              Database Settings
             </Button>
           </Link>
         </div>

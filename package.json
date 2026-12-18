@@ -7,9 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test tests/calculations.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/calculations.test.mjs tests/migration_verification.test.mjs",
+    "migrate": "node scripts/migrateToPostgres.js"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@supabase/supabase-js": "^2.120.1",
     "googleapis": "^186.0.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",

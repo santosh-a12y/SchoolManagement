@@ -5,12 +5,16 @@ import { studentSchema } from "@/lib/validators";
 export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
+    const limitParam = searchParams.get("limit");
+    const offsetParam = searchParams.get("offset");
     const filters = {
       session: searchParams.get("session") || "",
       className: searchParams.get("className") || "",
       section: searchParams.get("section") || "",
       status: searchParams.get("status") || "",
       search: searchParams.get("search") || "",
+      limit: limitParam ? Number(limitParam) : undefined,
+      offset: offsetParam ? Number(offsetParam) : undefined,
     };
 
     const students = await storageService.getStudents(filters);

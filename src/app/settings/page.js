@@ -124,13 +124,15 @@ export default function SettingsPage() {
     }
   };
 
-  const isGoogleConnected = status?.mode === "google_sheets";
+  const isPostgresConnected =
+    status?.mode === "neon_postgres" || Boolean(status?.isConfigured);
+  const isSupabaseConnected = Boolean(status?.storage?.configured);
 
   return (
     <AppLayout>
       <PageHeader
-        title="School Settings & Cloud Sync"
-        subtitle="Manage institution profile, printable document headers, and Google Sheets cloud integration"
+        title="School Settings & Database"
+        subtitle="Manage institution profile, printable document headers, Neon PostgreSQL, and Supabase Storage"
         breadcrumbs={[{ label: "Settings" }]}
         actions={
           <Link href="/settings/users">
@@ -141,67 +143,67 @@ export default function SettingsPage() {
         }
       />
 
-      {/* Cloud Integration Status Card */}
+      {/* Database & Storage Integration Status Card */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-xs mb-8">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 pb-4 mb-4">
           <div className="flex items-center gap-3">
             <div
               className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                isGoogleConnected
-                  ? "bg-emerald-50 text-emerald-600"
-                  : "bg-amber-50 text-amber-600"
+                isPostgresConnected ? "bg-emerald-50 text-emerald-600" : "bg-amber-50 text-amber-600"
               }`}
             >
-              {isGoogleConnected ? <Cloud className="w-5 h-5" /> : <Database className="w-5 h-5" />}
+              <Database className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Primary Data Store:{" "}
-                {isGoogleConnected ? "Google Sheets (Cloud)" : "Offline / Demo Mode"}
+                Primary Data Store: {isPostgresConnected ? "Neon PostgreSQL" : "Local JSON Fallback"}
               </h3>
               <p className="text-xs text-slate-500">
-                {isGoogleConnected
-                  ? "Connected via Google Service Account (Secure Server-Side)"
-                  : "Persistent Server File Store (`data/school_database.json`)"}
+                {isPostgresConnected
+                  ? `Connected to ${status?.host || "Neon"} · File Storage: ${
+                      isSupabaseConnected ? `Supabase (${status?.storage?.bucket})` : "Local / Inline Fallback"
+                    }`
+                  : "Persistent Local Store (data/school_database.json) — add DATABASE_URL to enable Neon PostgreSQL"}
               </p>
             </div>
           </div>
 
-          <Badge variant={isGoogleConnected ? "emerald" : "amber"} size="lg">
-            {isGoogleConnected ? "Cloud Sync Active" : "Local Persistent Mode"}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <Badge variant={isPostgresConnected ? "emerald" : "amber"} size="lg">
+              {isPostgresConnected ? "Neon PostgreSQL Active" : "Local Mode"}
+            </Badge>
+            <Badge variant={isSupabaseConnected ? "emerald" : "slate"} size="lg">
+              {isSupabaseConnected ? "Supabase Storage Active" : "Local Uploads"}
+            </Badge>
+          </div>
         </div>
 
         {/* Setup / Connection Details */}
         <div className="text-xs text-slate-600 space-y-3">
-          {isGoogleConnected ? (
+          {isPostgresConnected ? (
             <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-lg text-emerald-900 space-y-1">
               <div className="font-bold flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                Google Sheets integration is active and operating securely.
+                Neon PostgreSQL is connected and operating securely.
               </div>
               <p className="text-[11px] text-emerald-700">
-                All database operations are read and written directly to your Google Spreadsheet via the Google Sheets API v4.
+                All students, examinations, marks, fee structures, payments, and users are stored in Neon PostgreSQL.
               </p>
             </div>
           ) : (
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-lg space-y-2">
               <div className="font-bold text-slate-900 flex items-center gap-1.5">
                 <HelpCircle className="w-4 h-4 text-blue-600" />
-                How to connect your live Google Sheets workbook:
+                Connect Neon PostgreSQL & Supabase Storage (.env.local / Render / Netlify):
               </div>
-              <ol className="list-decimal pl-4 space-y-1 text-slate-700 text-[11px] leading-relaxed">
-                <li>Create a Google Cloud Project and enable the <strong>Google Sheets API</strong> and <strong>Google Drive API</strong>.</li>
-                <li>Create a <strong>Service Account</strong> and generate a JSON Key.</li>
-                <li>Create a blank Google Spreadsheet in Google Drive and click <strong>Share</strong> to share edit access with your service account email.</li>
-                <li>Add the following environment variables to your <code className="bg-slate-200 px-1 py-0.5 rounded font-mono">.env.local</code> file:</li>
-              </ol>
-
               <pre className="p-3 bg-slate-900 text-slate-100 rounded-md font-mono text-[11px] overflow-x-auto">
-{`GOOGLE_SERVICE_ACCOUNT_EMAIL="your-service-account@project.iam.gserviceaccount.com"
-GOOGLE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n"
-GOOGLE_SHEET_ID="your_google_sheet_id_here"
-GOOGLE_DRIVE_FOLDER_ID="your_optional_drive_folder_id"`}
+{`# Neon PostgreSQL (Required for cloud database)
+DATABASE_URL="postgresql://user:password@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require"
+
+# Supabase Storage (Required for cloud photo & document uploads)
+SUPABASE_URL="https://your-project.supabase.co"
+SUPABASE_SERVICE_ROLE_KEY="your-supabase-service-role-key"
+SUPABASE_STORAGE_BUCKET="student-uploads"`}
               </pre>
             </div>
           )}

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: student-management-system
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: student-uploads
+      - key: NEXT_PUBLIC_APP_NAME
+        value: Oxford School
+      - key: NEXT_PUBLIC_DEFAULT_SESSION
+        value: 2026-27

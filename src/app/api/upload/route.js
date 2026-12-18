@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs/promises";
 import path from "path";
-import { uploadToDrive } from "@/lib/google/drive.js";
-import { isGoogleSheetsConfigured } from "@/lib/google/auth.js";
+import { isSupabaseStorageConfigured, uploadToSupabaseStorage } from "@/lib/supabaseStorage.js";
 
 export async function POST(request) {
   try {
@@ -36,17 +35,17 @@ export async function POST(request) {
     const ext = file.name?.split(".").pop() || "jpg";
     const cleanFileName = `photo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${ext}`;
 
-    // 1. If Google Drive folder is configured, attempt upload to Drive
-    if (isGoogleSheetsConfigured() && process.env.GOOGLE_DRIVE_FOLDER_ID) {
+    // 1. Primary cloud storage: Supabase Storage
+    if (isSupabaseStorageConfigured()) {
       try {
-        const driveUrl = await uploadToDrive(buffer, cleanFileName, file.type);
-        return NextResponse.json({ success: true, url: driveUrl, storage: "google_drive" });
+        const publicUrl = await uploadToSupabaseStorage(buffer, cleanFileName, file.type);
+        return NextResponse.json({ success: true, url: publicUrl, storage: "supabase" });
       } catch (err) {
-        console.warn("Drive upload failed, trying local/fallback:", err.message);
+        console.warn("Supabase Storage upload failed, trying local/fallback:", err.message);
       }
     }
 
-    // 2. Try writing to local uploads directory (works on local development server)
+    // 2. Local development fallback: public/uploads/
     try {
       const uploadsDir = path.join(process.cwd(), "public", "uploads");
       await fs.mkdir(uploadsDir, { recursive: true });
@@ -56,9 +55,8 @@ export async function POST(request) {
       const publicUrl = `/uploads/${cleanFileName}`;
       return NextResponse.json({ success: true, url: publicUrl, storage: "local" });
     } catch (fsErr) {
-      // 3. Fallback for serverless platforms (Netlify/Vercel) where filesystem is read-only (EROFS)
-      if (fsErr.code === "EROFS" || fsErr.message?.includes("read-only")) {
-        console.info("Serverless read-only filesystem detected. Storing as optimized Base64 Data URI.");
+      // 3. Serverless read-only filesystem fallback (Netlify / Render ephemeral FS)
+      if (fsErr.code === "EROFS" || fsErr.code === "EACCES" || fsErr.message?.includes("read-only")) {
         const base64Str = buffer.toString("base64");
         const dataUrl = `data:${file.type || "image/jpeg"};base64,${base64Str}`;
         return NextResponse.json({ success: true, url: dataUrl, storage: "inline_base64" });

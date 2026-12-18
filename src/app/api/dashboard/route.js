@@ -7,17 +7,24 @@ export async function GET() {
     const status = await storageService.getConnectionStatus();
     const activeSession = status.activeSession || appConfig.defaultSession;
 
-    const [students, summaries, payments] = await Promise.all([
+    const [students, batchData, payments] = await Promise.all([
       storageService.getStudents(),
       storageService.getBatchStudentFeeSummaries(activeSession),
       storageService.getFeePayments(),
     ]);
 
     const activeStudents = students.filter((s) => s.status === "Active");
+    const summaries = Array.isArray(batchData) ? batchData : batchData?.summaries || [];
 
-    const totalApplicable = summaries.reduce((sum, s) => sum + (s.totalApplicable || 0), 0);
-    const totalCollected = summaries.reduce((sum, s) => sum + (s.totalPaid || 0), 0);
-    const totalPending = summaries.reduce((sum, s) => sum + (s.outstandingBalance || 0), 0);
+    const totalApplicable =
+      batchData?.summary?.totalApplicable ??
+      summaries.reduce((sum, s) => sum + (s.totalApplicable || 0), 0);
+    const totalCollected =
+      batchData?.summary?.totalCollected ??
+      summaries.reduce((sum, s) => sum + (s.totalPaid || 0), 0);
+    const totalPending =
+      batchData?.summary?.totalPending ??
+      summaries.reduce((sum, s) => sum + (s.outstandingBalance || 0), 0);
 
     const classDistribution = {};
     students.forEach((s) => {

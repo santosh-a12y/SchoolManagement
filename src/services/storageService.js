@@ -1,23 +1,18 @@
 import fs from "fs/promises";
 import path from "path";
-import { isGoogleSheetsConfigured } from "../lib/google/auth.js";
-import {
-  getWorksheetData,
-  appendWorksheetRow,
-  setWorksheetData,
-  invalidateWorksheetCache,
-} from "../lib/google/sheets.js";
 import appConfig from "../config/appConfig.js";
 import { generateReceiptNumber, parseBoolean } from "../lib/utils.js";
 import { calculateGrade } from "../lib/formatters.js";
 import { DEFAULT_USERS } from "../lib/permissions.js";
 import { hashPassword, verifyPassword, isPasswordHashed } from "../lib/security.js";
+import { isDatabaseConfigured, query, withTransaction, getDatabaseStatus } from "../lib/db.js";
+import { getSupabaseStorageStatus } from "../lib/supabaseStorage.js";
 
 const DATA_FILE_PATH = path.join(process.cwd(), "data", "school_database.json");
+let neonSeedPromise = null;
 
 /**
- * Initial Rich Seed Data for School Management System
- * Ensures the system is 100% operational in Demo/Offline mode immediately.
+ * Initial Seed Data for School Management System
  */
 function getInitialDatabase() {
   const defaultSession = appConfig.defaultSession || "2026-27";
@@ -131,524 +126,388 @@ function getInitialDatabase() {
       { id: "fs-7", academicSession: defaultSession, className: "Class 10", category: "Examination Fee", amount: 4500, frequency: "Annual" },
       { id: "fs-8", academicSession: defaultSession, className: "Class 10", category: "Transport Fee", amount: 15000, frequency: "Annual" },
     ],
-    students: [
-      {
-        admissionNumber: "ADM-2026-001",
-        studentName: "Aarav Sharma",
-        dateOfBirth: "2015-08-14",
-        gender: "Male",
-        bloodGroup: "B+",
-        studentPhoto: "",
-        contactNumber: "+91 98111 22334",
-        email: "aarav.sharma@example.com",
-        residentialAddress: "B-44, Palm Green Enclave, Sector 14, New Delhi",
-        academicSession: defaultSession,
-        className: "Class 5",
-        section: "A",
-        rollNumber: "01",
-        admissionDate: "2026-04-02",
-        status: "Active",
-        fatherName: "Rajesh Sharma",
-        fatherPhoto: "",
-        fatherOccupation: "Civil Engineer",
-        motherName: "Pooja Sharma",
-        motherPhoto: "",
-        motherOccupation: "Architect",
-        guardianName: "",
-        guardianRelation: "",
-        parentContact: "+91 98111 22334",
-        parentEmail: "rajesh.sharma@example.com",
-        emergencyContact: "+91 98111 22335",
-        createdAt: "2026-04-02T10:00:00.000Z",
-      },
-      {
-        admissionNumber: "ADM-2026-002",
-        studentName: "Ananya Iyer",
-        dateOfBirth: "2015-11-20",
-        gender: "Female",
-        bloodGroup: "O+",
-        studentPhoto: "",
-        contactNumber: "+91 98222 33445",
-        email: "ananya.iyer@example.com",
-        residentialAddress: "Flat 302, Nilgiri Heights, Vasant Kunj, New Delhi",
-        academicSession: defaultSession,
-        className: "Class 5",
-        section: "A",
-        rollNumber: "02",
-        admissionDate: "2026-04-03",
-        status: "Active",
-        fatherName: "Karthik Iyer",
-        fatherPhoto: "",
-        fatherOccupation: "Software Architect",
-        motherName: "Meenakshi Iyer",
-        motherPhoto: "",
-        motherOccupation: "Professor",
-        guardianName: "",
-        guardianRelation: "",
-        parentContact: "+91 98222 33445",
-        parentEmail: "karthik.iyer@example.com",
-        emergencyContact: "+91 98222 33446",
-        createdAt: "2026-04-03T11:00:00.000Z",
-      },
-      {
-        admissionNumber: "ADM-2026-003",
-        studentName: "Rohan Verma",
-        dateOfBirth: "2015-05-18",
-        gender: "Male",
-        bloodGroup: "A+",
-        studentPhoto: "",
-        contactNumber: "+91 98333 44556",
-        email: "rohan.verma@example.com",
-        residentialAddress: "House 12, Gulmohar Marg, Saket, New Delhi",
-        academicSession: defaultSession,
-        className: "Class 5",
-        section: "B",
-        rollNumber: "01",
-        admissionDate: "2026-04-04",
-        status: "Active",
-        fatherName: "Sanjay Verma",
-        fatherPhoto: "",
-        fatherOccupation: "Chartered Accountant",
-        motherName: "Sunita Verma",
-        motherPhoto: "",
-        motherOccupation: "School Teacher",
-        guardianName: "",
-        guardianRelation: "",
-        parentContact: "+91 98333 44556",
-        parentEmail: "sanjay.verma@example.com",
-        emergencyContact: "+91 98333 44557",
-        createdAt: "2026-04-04T09:30:00.000Z",
-      },
-      {
-        admissionNumber: "ADM-2026-004",
-        studentName: "Diya Patel",
-        dateOfBirth: "2010-02-11",
-        gender: "Female",
-        bloodGroup: "AB+",
-        studentPhoto: "",
-        contactNumber: "+91 98444 55667",
-        email: "diya.patel@example.com",
-        residentialAddress: "Plot 88, Heritage Park, Dwarka, New Delhi",
-        academicSession: defaultSession,
-        className: "Class 10",
-        section: "A",
-        rollNumber: "14",
-        admissionDate: "2026-04-05",
-        status: "Active",
-        fatherName: "Bhavin Patel",
-        fatherPhoto: "",
-        fatherOccupation: "Businessman",
-        motherName: "Rita Patel",
-        motherPhoto: "",
-        motherOccupation: "Interior Designer",
-        guardianName: "",
-        guardianRelation: "",
-        parentContact: "+91 98444 55667",
-        parentEmail: "bhavin.patel@example.com",
-        emergencyContact: "+91 98444 55668",
-        createdAt: "2026-04-05T14:15:00.000Z",
-      },
-      {
-        admissionNumber: "ADM-2026-005",
-        studentName: "Kabir Khan",
-        dateOfBirth: "2010-09-04",
-        gender: "Male",
-        bloodGroup: "O-",
-        studentPhoto: "",
-        contactNumber: "+91 98555 66778",
-        email: "kabir.khan@example.com",
-        residentialAddress: "C-15, Rose Avenue, Greater Kailash, New Delhi",
-        academicSession: defaultSession,
-        className: "Class 10",
-        section: "B",
-        rollNumber: "08",
-        admissionDate: "2026-04-06",
-        status: "Active",
-        fatherName: "Tariq Khan",
-        fatherPhoto: "",
-        fatherOccupation: "Doctor (Surgeon)",
-        motherName: "Farida Khan",
-        motherPhoto: "",
-        motherOccupation: "Dentist",
-        guardianName: "",
-        guardianRelation: "",
-        parentContact: "+91 98555 66778",
-        parentEmail: "tariq.khan@example.com",
-        emergencyContact: "+91 98555 66779",
-        createdAt: "2026-04-06T12:00:00.000Z",
-      },
-    ],
-    marks: [
-      {
-        id: "mrk-1",
-        admissionNumber: "ADM-2026-001",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "English",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 92,
-        isAbsent: false,
-        grade: "A1",
-        remarks: "Outstanding comprehension and vocabulary",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-2",
-        admissionNumber: "ADM-2026-001",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "Mathematics",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 95,
-        isAbsent: false,
-        grade: "A1",
-        remarks: "Exemplary analytical skills",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-3",
-        admissionNumber: "ADM-2026-001",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "General Science",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 88,
-        isAbsent: false,
-        grade: "A2",
-        remarks: "Great conceptual clarity",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-4",
-        admissionNumber: "ADM-2026-001",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "Social Studies",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 85,
-        isAbsent: false,
-        grade: "A2",
-        remarks: "Very good understanding of history",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-5",
-        admissionNumber: "ADM-2026-001",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "Hindi",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 90,
-        isAbsent: false,
-        grade: "A2",
-        remarks: "Fluent grammar and writing",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      // Student 2: Ananya Iyer
-      {
-        id: "mrk-6",
-        admissionNumber: "ADM-2026-002",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "English",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 96,
-        isAbsent: false,
-        grade: "A1",
-        remarks: "Brilliant creative expression",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-7",
-        admissionNumber: "ADM-2026-002",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "Mathematics",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 98,
-        isAbsent: false,
-        grade: "A1",
-        remarks: "Perfect problem solving",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-8",
-        admissionNumber: "ADM-2026-002",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "General Science",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 94,
-        isAbsent: false,
-        grade: "A1",
-        remarks: "Exceptional lab inquiry",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-9",
-        admissionNumber: "ADM-2026-002",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "Social Studies",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 91,
-        isAbsent: false,
-        grade: "A1",
-        remarks: "Thorough knowledge",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-      {
-        id: "mrk-10",
-        admissionNumber: "ADM-2026-002",
-        academicSession: defaultSession,
-        examinationName: "Annual Exam",
-        className: "Class 5",
-        section: "A",
-        subject: "Hindi",
-        maxMarks: 100,
-        passMarks: 33,
-        marksObtained: 89,
-        isAbsent: false,
-        grade: "A2",
-        remarks: "Very good handwriting and grammar",
-        recordedAt: "2027-03-12T10:00:00.000Z",
-      },
-    ],
-    feePayments: [
-      {
-        receiptNumber: "RCP-2026-0001",
-        admissionNumber: "ADM-2026-001",
-        studentName: "Aarav Sharma",
-        academicSession: defaultSession,
-        className: "Class 5",
-        feeCategory: "Admission Fee",
-        amountPaid: 10000,
-        paymentMode: "Bank Transfer",
-        paymentDate: "2026-04-02",
-        transactionRef: "NEFT-HDFC-9921",
-        receivedBy: "Accounts Staff",
-        remarks: "Full admission fee paid upon admission",
-        createdAt: "2026-04-02T10:30:00.000Z",
-      },
-      {
-        receiptNumber: "RCP-2026-0002",
-        admissionNumber: "ADM-2026-001",
-        studentName: "Aarav Sharma",
-        academicSession: defaultSession,
-        className: "Class 5",
-        feeCategory: "Tuition Fee",
-        amountPaid: 12000,
-        paymentMode: "UPI",
-        paymentDate: "2026-04-10",
-        transactionRef: "UPI-ICICI-88124",
-        receivedBy: "Accounts Staff",
-        remarks: "Term-1 Tuition Fee (50%)",
-        createdAt: "2026-04-10T11:00:00.000Z",
-      },
-      {
-        receiptNumber: "RCP-2026-0003",
-        admissionNumber: "ADM-2026-002",
-        studentName: "Ananya Iyer",
-        academicSession: defaultSession,
-        className: "Class 5",
-        feeCategory: "Admission Fee",
-        amountPaid: 10000,
-        paymentMode: "Cheque",
-        paymentDate: "2026-04-03",
-        transactionRef: "CHQ-SBI-554410",
-        receivedBy: "Accounts Staff",
-        remarks: "Admission Fee cleared",
-        createdAt: "2026-04-03T11:30:00.000Z",
-      },
-      {
-        receiptNumber: "RCP-2026-0004",
-        admissionNumber: "ADM-2026-002",
-        studentName: "Ananya Iyer",
-        academicSession: defaultSession,
-        className: "Class 5",
-        feeCategory: "Tuition Fee",
-        amountPaid: 24000,
-        paymentMode: "Bank Transfer",
-        paymentDate: "2026-04-05",
-        transactionRef: "RTGS-AXIS-77119",
-        receivedBy: "Accounts Staff",
-        remarks: "Annual Tuition Fee full advance payment",
-        createdAt: "2026-04-05T14:00:00.000Z",
-      },
-    ],
-    auditLog: [
-      {
-        id: "aud-1",
-        action: "INIT_SYSTEM",
-        entity: "System",
-        entityId: "APP-01",
-        details: "Student Management System database initialized",
-        performedBy: "System Administrator",
-        timestamp: new Date().toISOString(),
-      },
-    ],
+    students: [],
+    marks: [],
+    feePayments: [],
+    auditLog: [],
     users: DEFAULT_USERS,
   };
 }
 
 /**
- * Read the local database JSON file with automatic fallback initialization
+ * Local JSON fallback helpers (used only when DATABASE_URL is not configured)
  */
 async function readLocalDatabase() {
   try {
-    const content = await fs.readFile(DATA_FILE_PATH, "utf-8");
-    const parsed = JSON.parse(content);
-    if (!parsed.users || !Array.isArray(parsed.users) || parsed.users.length === 0) {
-      parsed.users = DEFAULT_USERS;
-      try {
-        await fs.writeFile(DATA_FILE_PATH, JSON.stringify(parsed, null, 2), "utf-8");
-      } catch {}
-    } else {
-      // Ensure passwords and usernames are assigned
-      let hasUpdates = false;
-      parsed.users = parsed.users.map((u) => {
-        const defaultMatch = DEFAULT_USERS.find((d) => d.id === u.id);
-        const username = u.username || defaultMatch?.username || u.email?.split("@")[0] || u.id;
-        const password = u.password || defaultMatch?.password || "staff123";
-        if (u.username !== username || u.password !== password) {
-          hasUpdates = true;
-          return { ...u, username, password };
-        }
-        return u;
-      });
-      if (hasUpdates) {
-        try {
-          await fs.writeFile(DATA_FILE_PATH, JSON.stringify(parsed, null, 2), "utf-8");
-        } catch {}
-      }
+    const data = await fs.readFile(DATA_FILE_PATH, "utf8");
+    const parsed = JSON.parse(data);
+    if (!parsed.academicSessions || parsed.academicSessions.length === 0) {
+      return getInitialDatabase();
     }
     return parsed;
-  } catch (err) {
-    if (err.code === "ENOENT" || !err) {
-      const initial = getInitialDatabase();
-      try {
-        await fs.mkdir(path.dirname(DATA_FILE_PATH), { recursive: true });
-        await fs.writeFile(DATA_FILE_PATH, JSON.stringify(initial, null, 2), "utf-8");
-      } catch {}
-      return initial;
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      const initialDb = getInitialDatabase();
+      await writeLocalDatabase(initialDb);
+      return initialDb;
     }
-    throw err;
+    throw error;
   }
 }
 
-/**
- * Write updated data back to local database file atomically
- */
 async function writeLocalDatabase(data) {
-  try {
-    await fs.mkdir(path.dirname(DATA_FILE_PATH), { recursive: true });
-    await fs.writeFile(DATA_FILE_PATH, JSON.stringify(data, null, 2), "utf-8");
-  } catch (err) {
-    if (
-      err.code === "EROFS" ||
-      err.code === "EACCES" ||
-      err.code === "EPERM" ||
-      err.message?.includes("read-only") ||
-      err.message?.includes("permission denied")
-    ) {
-      // In serverless environments (Netlify, Vercel, AWS Lambda), the local filesystem is read-only.
-      console.warn("Read-only or restricted filesystem detected (Serverless environment). Skipped local database file write.");
-      return;
+  const dir = path.dirname(DATA_FILE_PATH);
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(DATA_FILE_PATH, JSON.stringify(data, null, 2), "utf8");
+}
+
+/**
+ * Seed baseline Neon PostgreSQL tables idempotently if empty on first boot
+ */
+async function ensureNeonSeeded() {
+  if (!isDatabaseConfigured()) return;
+  if (neonSeedPromise) return neonSeedPromise;
+
+  neonSeedPromise = (async () => {
+    const seed = getInitialDatabase();
+
+    const sessCheck = await query("SELECT COUNT(*)::int AS cnt FROM academic_sessions");
+    if ((sessCheck[0]?.cnt || 0) === 0) {
+      for (const s of seed.academicSessions) {
+        await query(
+          `INSERT INTO academic_sessions (id, name, start_date, end_date, is_active)
+           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING`,
+          [s.id, s.name, s.startDate, s.endDate, Boolean(s.isActive)]
+        );
+      }
     }
+
+    const clsCheck = await query("SELECT COUNT(*)::int AS cnt FROM classes");
+    if ((clsCheck[0]?.cnt || 0) === 0) {
+      for (const c of seed.classes) {
+        await query(
+          `INSERT INTO classes (id, name, level, sections)
+           VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
+          [c.id, c.name, c.level, c.sections]
+        );
+      }
+    }
+
+    const subCheck = await query("SELECT COUNT(*)::int AS cnt FROM subjects");
+    if ((subCheck[0]?.cnt || 0) === 0) {
+      for (const group of seed.subjects) {
+        for (const subName of group.subjects) {
+          await query(
+            `INSERT INTO subjects (class_name, subject_name)
+             VALUES ($1, $2) ON CONFLICT (class_name, subject_name) DO NOTHING`,
+            [group.className, subName]
+          );
+        }
+      }
+    }
+
+    const examCheck = await query("SELECT COUNT(*)::int AS cnt FROM examinations");
+    if ((examCheck[0]?.cnt || 0) === 0) {
+      for (const e of seed.examinations) {
+        await query(
+          `INSERT INTO examinations (id, name, term, weightage)
+           VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING`,
+          [e.id, e.name, e.term, Number(e.weightage) || 100]
+        );
+      }
+    }
+
+    const schedCheck = await query("SELECT COUNT(*)::int AS cnt FROM examination_schedule");
+    if ((schedCheck[0]?.cnt || 0) === 0) {
+      for (const item of seed.examinationSchedule) {
+        await query(
+          `INSERT INTO examination_schedule
+             (id, examination_name, academic_session, class_name, subject, exam_date, start_time, end_time, room_number, max_marks, pass_marks)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            item.id,
+            item.examinationName,
+            item.academicSession,
+            item.className,
+            item.subject,
+            item.examDate,
+            item.startTime || "09:00 AM",
+            item.endTime || "12:00 PM",
+            item.roomNumber || "",
+            Number(item.maxMarks) || 100,
+            Number(item.passMarks) || 33,
+          ]
+        );
+      }
+    }
+
+    const feeCheck = await query("SELECT COUNT(*)::int AS cnt FROM fee_structures");
+    if ((feeCheck[0]?.cnt || 0) === 0) {
+      for (const fsItem of seed.feeStructure) {
+        await query(
+          `INSERT INTO fee_structures (id, academic_session, class_name, category, amount, frequency)
+           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+          [
+            fsItem.id,
+            fsItem.academicSession,
+            fsItem.className,
+            fsItem.category,
+            Number(fsItem.amount) || 0,
+            fsItem.frequency || "Annual",
+          ]
+        );
+      }
+    }
+
+    const usersCheck = await query("SELECT COUNT(*)::int AS cnt FROM users");
+    if ((usersCheck[0]?.cnt || 0) === 0) {
+      for (const u of seed.users) {
+        const hashed = isPasswordHashed(u.password) ? u.password : hashPassword(u.password || "password123");
+        await query(
+          `INSERT INTO users (id, name, username, email, password, role, permissions, status)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+          [
+            u.id,
+            u.name,
+            u.username.toLowerCase().trim(),
+            u.email.toLowerCase().trim(),
+            hashed,
+            u.role,
+            u.permissions || [],
+            u.status || "Active",
+          ]
+        );
+      }
+    }
+
+    const settingsCheck = await query("SELECT id FROM school_settings WHERE id = 'school_config'");
+    if (settingsCheck.length === 0) {
+      await query(
+        `INSERT INTO school_settings (id, data) VALUES ('school_config', $1::jsonb) ON CONFLICT (id) DO NOTHING`,
+        [JSON.stringify(seed.settings)]
+      );
+    }
+  })().catch((err) => {
+    neonSeedPromise = null;
     throw err;
-  }
+  });
+
+  return neonSeedPromise;
 }
 
 /**
- * Parse permissions stored as JSON string or comma-separated list into array
+ * Row mappers (PostgreSQL snake_case -> Application camelCase)
  */
-function parseUserPermissions(permissions) {
-  if (Array.isArray(permissions)) return permissions;
-  if (!permissions || typeof permissions !== "string") return [];
-  try {
-    const trimmed = permissions.trim();
-    if (trimmed.startsWith("[")) {
-      const parsed = JSON.parse(trimmed);
-      return Array.isArray(parsed) ? parsed : [];
-    }
-    if (trimmed) {
-      return trimmed.split(",").map((p) => p.trim()).filter(Boolean);
-    }
-  } catch {
-    return permissions.split(",").map((p) => p.trim()).filter(Boolean);
-  }
-  return [];
-}
-
-/**
- * Format user record for Google Sheets storage
- */
-function formatUserForSheet(u) {
-  const plainOrHash = u.password || "staff123";
-  const securePassword = isPasswordHashed(plainOrHash) ? plainOrHash : hashPassword(plainOrHash);
-
+function mapStudentRow(r) {
+  if (!r) return null;
   return {
-    id: u.id,
-    name: u.name || "Staff Member",
-    username: u.username || (u.email ? u.email.split("@")[0] : u.id) || "",
-    email: u.email || "",
-    password: securePassword,
-    role: u.role || "Staff",
-    permissions: Array.isArray(u.permissions)
-      ? JSON.stringify(u.permissions)
-      : typeof u.permissions === "string"
-      ? u.permissions
-      : "[]",
-    status: u.status || "Active",
-    createdAt: u.createdAt || new Date().toISOString(),
-    updatedAt: u.updatedAt || new Date().toISOString(),
+    id: r.id,
+    admissionNumber: r.admission_number,
+    studentName: r.student_name,
+    firstName: r.first_name || "",
+    middleName: r.middle_name || "",
+    lastName: r.last_name || "",
+    dateOfBirth: r.date_of_birth,
+    gender: r.gender,
+    bloodGroup: r.blood_group || "",
+    studentPhoto: r.student_photo || "",
+    contactNumber: r.contact_number || "",
+    email: r.email || "",
+    residentialAddress: r.residential_address,
+    city: r.city || "",
+    state: r.state || "",
+    postalCode: r.postal_code || "",
+    academicSession: r.academic_session,
+    className: r.class_name,
+    section: r.section,
+    rollNumber: r.roll_number,
+    admissionDate: r.admission_date,
+    status: r.status || "Active",
+    fatherName: r.father_name,
+    fatherPhoto: r.father_photo || "",
+    fatherOccupation: r.father_occupation || "",
+    fatherPhone: r.father_phone || "",
+    motherName: r.mother_name,
+    motherPhoto: r.mother_photo || "",
+    motherOccupation: r.mother_occupation || "",
+    motherPhone: r.mother_phone || "",
+    guardianName: r.guardian_name || "",
+    guardianPhone: r.guardian_phone || "",
+    guardianRelation: r.guardian_relation || "",
+    parentContact: r.parent_contact,
+    parentEmail: r.parent_email || "",
+    emergencyContact: r.emergency_contact || "",
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function mapSessionRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    isActive: Boolean(r.is_active),
+    createdAt: r.created_at,
+  };
+}
+
+function mapClassRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    level: r.level,
+    sections: Array.isArray(r.sections) ? r.sections : [],
+    createdAt: r.created_at,
+  };
+}
+
+function mapExamRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    term: r.term,
+    weightage: Number(r.weightage) || 100,
+    status: r.status || "Scheduled",
+    createdAt: r.created_at,
+  };
+}
+
+function mapScheduleRow(r) {
+  return {
+    id: r.id,
+    examinationName: r.examination_name,
+    academicSession: r.academic_session,
+    className: r.class_name,
+    subject: r.subject,
+    examDate: r.exam_date,
+    startTime: r.start_time,
+    endTime: r.end_time,
+    roomNumber: r.room_number || "",
+    maxMarks: Number(r.max_marks) || 100,
+    passMarks: Number(r.pass_marks) || 33,
+  };
+}
+
+function mapMarkRow(r) {
+  const isAbsent = parseBoolean(r.is_absent);
+  const graceMarks = Number(r.grace_marks) || 0;
+  const isGrace = parseBoolean(r.is_grace) || graceMarks > 0;
+  return {
+    id: r.id,
+    admissionNumber: r.admission_number,
+    academicSession: r.academic_session,
+    examinationName: r.examination_name,
+    className: r.class_name,
+    section: r.section,
+    subject: r.subject,
+    maxMarks: Number(r.max_marks) || 100,
+    passMarks: Number(r.pass_marks) || 33,
+    marksObtained: isAbsent ? 0 : Number(r.marks_obtained) || 0,
+    graceMarks,
+    isGrace,
+    isAbsent,
+    grade: r.grade || "",
+    remarks: r.remarks || "",
+    recordedAt: r.recorded_at,
+  };
+}
+
+function mapFeeStructureRow(r) {
+  return {
+    id: r.id,
+    academicSession: r.academic_session,
+    className: r.class_name,
+    category: r.category,
+    amount: Number(r.amount) || 0,
+    frequency: r.frequency,
+    dueDate: r.due_date || "",
+    description: r.description || "",
+    status: r.status || "Active",
+  };
+}
+
+function mapFeePaymentRow(r) {
+  return {
+    id: r.id,
+    receiptNumber: r.receipt_number,
+    admissionNumber: r.admission_number,
+    studentName: r.student_name,
+    academicSession: r.academic_session,
+    className: r.class_name,
+    feeCategory: r.fee_category,
+    amountPaid: Number(r.amount_paid) || 0,
+    discountAmount: Number(r.discount_amount) || 0,
+    discountReason: r.discount_reason || "",
+    paymentMode: r.payment_mode,
+    paymentDate: r.payment_date,
+    transactionRef: r.transaction_ref || "",
+    receivedBy: r.received_by,
+    remarks: r.remarks || "",
+    createdAt: r.created_at,
+  };
+}
+
+function mapUserRow(r) {
+  return {
+    id: r.id,
+    name: r.name,
+    username: r.username,
+    email: r.email,
+    password: r.password,
+    role: r.role,
+    permissions: Array.isArray(r.permissions) ? r.permissions : [],
+    status: r.status || "Active",
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
   };
 }
 
 /**
- * Master Storage Service API
+ * Server-Side Unified Storage Service
+ * Primary Database: Neon PostgreSQL (@neondatabase/serverless)
+ * Media/Document Storage: Supabase Storage (@supabase/supabase-js)
  */
 export const storageService = {
   /**
-   * Get Storage Connection Status
+   * Get Storage & Database Connection Status
    */
   async getConnectionStatus() {
-    const isConfigured = isGoogleSheetsConfigured();
-    const sheetId = process.env.GOOGLE_SHEET_ID || "";
+    const dbStatus = getDatabaseStatus();
+    const storageStatus = getSupabaseStorageStatus();
+
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const [schoolSettings, stuRes, payRes, sessRes, mrkRes] = await Promise.all([
+        this.getSettings(),
+        query("SELECT COUNT(*)::int AS cnt FROM students"),
+        query("SELECT COUNT(*)::int AS cnt FROM fee_payments"),
+        query("SELECT COUNT(*)::int AS cnt FROM academic_sessions"),
+        query("SELECT COUNT(*)::int AS cnt FROM marks"),
+      ]);
+
+      return {
+        ...dbStatus,
+        storage: storageStatus,
+        activeSession: schoolSettings.activeSession || appConfig.defaultSession,
+        school: schoolSettings,
+        stats: {
+          studentsCount: stuRes[0]?.cnt || 0,
+          paymentsCount: payRes[0]?.cnt || 0,
+          sessionsCount: sessRes[0]?.cnt || 0,
+          marksCount: mrkRes[0]?.cnt || 0,
+        },
+      };
+    }
+
     const db = await readLocalDatabase();
     const schoolSettings = await this.getSettings();
 
     return {
-      mode: isConfigured ? "google_sheets" : "demo_local",
-      isConfigured,
-      sheetId: isConfigured ? sheetId.slice(0, 8) + "..." : null,
+      ...dbStatus,
+      storage: storageStatus,
       activeSession: schoolSettings.activeSession || db.settings?.activeSession || appConfig.defaultSession,
       school: schoolSettings,
       stats: {
@@ -661,16 +520,53 @@ export const storageService = {
   },
 
   /**
-   * Students CRUD
+   * Students Module
    */
   async getStudents(filters = {}) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Students");
-        return this._filterStudents(rows, filters);
-      } catch (err) {
-        console.error("Google Sheets read failed, falling back to local:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const conditions = [];
+      const params = [];
+
+      const session = filters.session || filters.academicSession;
+      if (session) {
+        params.push(session);
+        conditions.push(`academic_session = $${params.length}`);
       }
+      if (filters.className) {
+        params.push(filters.className);
+        conditions.push(`class_name = $${params.length}`);
+      }
+      if (filters.section) {
+        params.push(filters.section);
+        conditions.push(`UPPER(section) = UPPER($${params.length})`);
+      }
+      if (filters.status) {
+        params.push(filters.status);
+        conditions.push(`status = $${params.length}`);
+      }
+      if (filters.search) {
+        params.push(`%${filters.search.trim()}%`);
+        const idx = params.length;
+        conditions.push(
+          `(admission_number ILIKE $${idx} OR student_name ILIKE $${idx} OR parent_contact ILIKE $${idx} OR roll_number ILIKE $${idx})`
+        );
+      }
+
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+      let sqlText = `SELECT * FROM students ${whereClause} ORDER BY created_at ASC`;
+
+      if (filters.limit && Number(filters.limit) > 0) {
+        params.push(Number(filters.limit));
+        sqlText += ` LIMIT $${params.length}`;
+      }
+      if (filters.offset !== undefined && Number(filters.offset) >= 0) {
+        params.push(Number(filters.offset));
+        sqlText += ` OFFSET $${params.length}`;
+      }
+
+      const rows = await query(sqlText, params);
+      return rows.map(mapStudentRow);
     }
 
     const db = await readLocalDatabase();
@@ -679,14 +575,15 @@ export const storageService = {
 
   _filterStudents(students, filters) {
     let result = [...students];
-    if (filters.session) {
-      result = result.filter((s) => s.academicSession === filters.session);
+    const session = filters.session || filters.academicSession;
+    if (session) {
+      result = result.filter((s) => s.academicSession === session);
     }
     if (filters.className) {
       result = result.filter((s) => s.className === filters.className);
     }
     if (filters.section) {
-      result = result.filter((s) => s.section === filters.section);
+      result = result.filter((s) => s.section?.toUpperCase() === filters.section?.toUpperCase());
     }
     if (filters.status) {
       result = result.filter((s) => s.status === filters.status);
@@ -701,11 +598,26 @@ export const storageService = {
           s.rollNumber?.toLowerCase().includes(q)
       );
     }
+    if (filters.offset && Number(filters.offset) > 0) {
+      result = result.slice(Number(filters.offset));
+    }
+    if (filters.limit && Number(filters.limit) > 0) {
+      result = result.slice(0, Number(filters.limit));
+    }
     return result;
   },
 
   async getStudentByAdmissionNumber(admissionNumber) {
     if (!admissionNumber) return null;
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        "SELECT * FROM students WHERE TRIM(admission_number) = TRIM($1) LIMIT 1",
+        [admissionNumber]
+      );
+      return rows[0] ? mapStudentRow(rows[0]) : null;
+    }
+
     const students = await this.getStudents();
     return students.find((s) => s.admissionNumber?.trim() === admissionNumber.trim()) || null;
   },
@@ -716,21 +628,106 @@ export const storageService = {
       throw new Error(`Student with Admission Number ${studentData.admissionNumber} already exists.`);
     }
 
+    const nowIso = new Date().toISOString();
     const record = {
       ...studentData,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        await appendWorksheetRow(process.env.GOOGLE_SHEET_ID, "Students", record);
-      } catch (err) {
-        console.error("Google Sheets write failed:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const inserted = await withTransaction(async (client) => {
+        const res = await client.query(
+          `INSERT INTO students (
+             admission_number, student_name, first_name, middle_name, last_name,
+             date_of_birth, gender, blood_group, student_photo, contact_number, email,
+             residential_address, city, state, postal_code, academic_session, class_name,
+             section, roll_number, admission_date, status, father_name, father_photo,
+             father_occupation, father_phone, mother_name, mother_photo, mother_occupation,
+             mother_phone, guardian_name, guardian_phone, guardian_relation, parent_contact,
+             parent_email, emergency_contact
+           ) VALUES (
+             $1, $2, $3, $4, $5,
+             $6, $7, $8, $9, $10, $11,
+             $12, $13, $14, $15, $16, $17,
+             $18, $19, $20, $21, $22, $23,
+             $24, $25, $26, $27, $28,
+             $29, $30, $31, $32, $33,
+             $34, $35
+           ) RETURNING *`,
+          [
+            record.admissionNumber.trim(),
+            record.studentName,
+            record.firstName || "",
+            record.middleName || "",
+            record.lastName || "",
+            record.dateOfBirth,
+            record.gender,
+            record.bloodGroup || "",
+            record.studentPhoto || "",
+            record.contactNumber || "",
+            record.email || "",
+            record.residentialAddress,
+            record.city || "",
+            record.state || "",
+            record.postalCode || "",
+            record.academicSession,
+            record.className,
+            record.section,
+            record.rollNumber,
+            record.admissionDate,
+            record.status || "Active",
+            record.fatherName,
+            record.fatherPhoto || "",
+            record.fatherOccupation || "",
+            record.fatherPhone || "",
+            record.motherName,
+            record.motherPhoto || "",
+            record.motherOccupation || "",
+            record.motherPhone || "",
+            record.guardianName || "",
+            record.guardianPhone || "",
+            record.guardianRelation || "",
+            record.parentContact,
+            record.parentEmail || "",
+            record.emergencyContact || "",
+          ]
+        );
+
+        await client.query(
+          `INSERT INTO student_enrollments (
+             admission_number, academic_session, class_name, section, roll_number, status
+           ) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (admission_number, academic_session)
+           DO UPDATE SET class_name = EXCLUDED.class_name, section = EXCLUDED.section,
+                         roll_number = EXCLUDED.roll_number, status = EXCLUDED.status, updated_at = NOW()`,
+          [
+            record.admissionNumber.trim(),
+            record.academicSession,
+            record.className,
+            record.section,
+            record.rollNumber,
+            record.status || "Active",
+          ]
+        );
+
+        await client.query(
+          `INSERT INTO audit_log (id, action, entity, entity_id, details, performed_by)
+           VALUES ($1, 'CREATE_STUDENT', 'Student', $2, $3, 'Staff')`,
+          [
+            `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            record.admissionNumber,
+            `Admitted student ${record.studentName} in ${record.className}-${record.section}`,
+          ]
+        );
+
+        return res.rows[0];
+      });
+
+      return mapStudentRow(inserted);
     }
 
-    // Always maintain local persistent mirror
     const db = await readLocalDatabase();
     db.students.push(record);
     db.auditLog.push({
@@ -740,7 +737,7 @@ export const storageService = {
       entityId: record.admissionNumber,
       details: `Admitted student ${record.studentName} in ${record.className}-${record.section}`,
       performedBy: "Staff",
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
     });
     await writeLocalDatabase(db);
 
@@ -748,34 +745,100 @@ export const storageService = {
   },
 
   async updateStudent(admissionNumber, updatedFields) {
-    if (isGoogleSheetsConfigured()) {
-      const liveStudents = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Students");
-      const idx = liveStudents.findIndex((s) => s.admissionNumber === admissionNumber);
-      if (idx === -1) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const existing = await this.getStudentByAdmissionNumber(admissionNumber);
+      if (!existing) {
         throw new Error(`Student ${admissionNumber} not found.`);
       }
 
-      const updated = {
-        ...liveStudents[idx],
-        ...updatedFields,
-        updatedAt: new Date().toISOString(),
-      };
-      liveStudents[idx] = updated;
+      const merged = { ...existing, ...updatedFields };
+      const updatedRow = await withTransaction(async (client) => {
+        const res = await client.query(
+          `UPDATE students SET
+             student_name = $2, first_name = $3, middle_name = $4, last_name = $5,
+             date_of_birth = $6, gender = $7, blood_group = $8, student_photo = $9,
+             contact_number = $10, email = $11, residential_address = $12, city = $13,
+             state = $14, postal_code = $15, academic_session = $16, class_name = $17,
+             section = $18, roll_number = $19, admission_date = $20, status = $21,
+             father_name = $22, father_photo = $23, father_occupation = $24, father_phone = $25,
+             mother_name = $26, mother_photo = $27, mother_occupation = $28, mother_phone = $29,
+             guardian_name = $30, guardian_phone = $31, guardian_relation = $32,
+             parent_contact = $33, parent_email = $34, emergency_contact = $35,
+             updated_at = NOW()
+           WHERE admission_number = $1
+           RETURNING *`,
+          [
+            admissionNumber,
+            merged.studentName,
+            merged.firstName || "",
+            merged.middleName || "",
+            merged.lastName || "",
+            merged.dateOfBirth,
+            merged.gender,
+            merged.bloodGroup || "",
+            merged.studentPhoto || "",
+            merged.contactNumber || "",
+            merged.email || "",
+            merged.residentialAddress,
+            merged.city || "",
+            merged.state || "",
+            merged.postalCode || "",
+            merged.academicSession,
+            merged.className,
+            merged.section,
+            merged.rollNumber,
+            merged.admissionDate,
+            merged.status || "Active",
+            merged.fatherName,
+            merged.fatherPhoto || "",
+            merged.fatherOccupation || "",
+            merged.fatherPhone || "",
+            merged.motherName,
+            merged.motherPhoto || "",
+            merged.motherOccupation || "",
+            merged.motherPhone || "",
+            merged.guardianName || "",
+            merged.guardianPhone || "",
+            merged.guardianRelation || "",
+            merged.parentContact,
+            merged.parentEmail || "",
+            merged.emergencyContact || "",
+          ]
+        );
 
-      // Only write live students back to Google Sheets — NEVER inject local mock students!
-      await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Students", liveStudents);
+        // Preserve historical session enrollment snapshot
+        await client.query(
+          `INSERT INTO student_enrollments (
+             admission_number, academic_session, class_name, section, roll_number, status
+           ) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (admission_number, academic_session)
+           DO UPDATE SET class_name = EXCLUDED.class_name, section = EXCLUDED.section,
+                         roll_number = EXCLUDED.roll_number, status = EXCLUDED.status, updated_at = NOW()`,
+          [
+            admissionNumber,
+            merged.academicSession,
+            merged.className,
+            merged.section,
+            merged.rollNumber,
+            merged.status || "Active",
+          ]
+        );
 
-      // Mirror update to local DB if student exists locally
-      try {
-        const db = await readLocalDatabase();
-        const localIdx = db.students.findIndex((s) => s.admissionNumber === admissionNumber);
-        if (localIdx >= 0) {
-          db.students[localIdx] = updated;
-          await writeLocalDatabase(db);
-        }
-      } catch {}
+        await client.query(
+          `INSERT INTO audit_log (id, action, entity, entity_id, details, performed_by)
+           VALUES ($1, 'UPDATE_STUDENT', 'Student', $2, $3, 'Staff')`,
+          [
+            `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            admissionNumber,
+            `Updated details for ${admissionNumber}`,
+          ]
+        );
 
-      return updated;
+        return res.rows[0];
+      });
+
+      return mapStudentRow(updatedRow);
     }
 
     const db = await readLocalDatabase();
@@ -784,51 +847,43 @@ export const storageService = {
       throw new Error(`Student ${admissionNumber} not found.`);
     }
 
-    const updated = {
+    db.students[idx] = {
       ...db.students[idx],
       ...updatedFields,
       updatedAt: new Date().toISOString(),
     };
-    db.students[idx] = updated;
 
     db.auditLog.push({
       id: `aud-${Date.now()}`,
       action: "UPDATE_STUDENT",
       entity: "Student",
       entityId: admissionNumber,
-      details: `Updated details for ${updated.studentName}`,
+      details: `Updated details for ${admissionNumber}`,
       performedBy: "Staff",
       timestamp: new Date().toISOString(),
     });
-
     await writeLocalDatabase(db);
-    return updated;
+
+    return db.students[idx];
   },
 
   async deleteStudent(admissionNumber) {
-    if (isGoogleSheetsConfigured()) {
-      const liveStudents = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Students");
-      const idx = liveStudents.findIndex((s) => s.admissionNumber === admissionNumber);
-      if (idx === -1) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        `UPDATE students SET status = 'Inactive', updated_at = NOW()
+         WHERE admission_number = $1 RETURNING *`,
+        [admissionNumber]
+      );
+      if (rows.length === 0) {
         throw new Error(`Student ${admissionNumber} not found.`);
       }
-
-      // Soft delete by setting status to Inactive
-      liveStudents[idx].status = "Inactive";
-      liveStudents[idx].updatedAt = new Date().toISOString();
-
-      await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Students", liveStudents);
-
-      try {
-        const db = await readLocalDatabase();
-        const localIdx = db.students.findIndex((s) => s.admissionNumber === admissionNumber);
-        if (localIdx >= 0) {
-          db.students[localIdx].status = "Inactive";
-          await writeLocalDatabase(db);
-        }
-      } catch {}
-
-      return liveStudents[idx];
+      await query(
+        `INSERT INTO audit_log (id, action, entity, entity_id, details, performed_by)
+         VALUES ($1, 'ARCHIVE_STUDENT', 'Student', $2, $3, 'Staff')`,
+        [`aud-${Date.now()}`, admissionNumber, `Archived student ${admissionNumber}`]
+      );
+      return mapStudentRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
@@ -837,7 +892,6 @@ export const storageService = {
       throw new Error(`Student ${admissionNumber} not found.`);
     }
 
-    // Soft delete / archive by marking status as Inactive
     db.students[idx].status = "Inactive";
     db.students[idx].updatedAt = new Date().toISOString();
 
@@ -850,35 +904,19 @@ export const storageService = {
       performedBy: "Staff",
       timestamp: new Date().toISOString(),
     });
-
     await writeLocalDatabase(db);
+
     return db.students[idx];
   },
 
   /**
-   * Academic Sessions
+   * Academic Sessions Module
    */
   async getAcademicSessions() {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "AcademicSessions");
-        if (rows && rows.length > 0) {
-          return rows.map((r) => ({
-            ...r,
-            isActive: r.isActive === true || r.isActive === "true",
-          }));
-        } else {
-          // Initialize Google Sheets with default sessions
-          const initialSessions = getInitialDatabase().academicSessions.map((s) => ({
-            ...s,
-            createdAt: new Date().toISOString(),
-          }));
-          await setWorksheetData(process.env.GOOGLE_SHEET_ID, "AcademicSessions", initialSessions);
-          return initialSessions;
-        }
-      } catch (err) {
-        console.warn("Google Sheets AcademicSessions read failed, using fallback:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("SELECT * FROM academic_sessions ORDER BY name DESC");
+      return rows.map(mapSessionRow);
     }
 
     const db = await readLocalDatabase();
@@ -886,117 +924,114 @@ export const storageService = {
   },
 
   async createAcademicSession(sessionData) {
-    const newSession = {
-      ...sessionData,
-      isActive: Boolean(sessionData.isActive),
-      createdAt: new Date().toISOString(),
-    };
+    const sessionId = sessionData.id || sessionData.name;
+    const sessionName = sessionData.name || sessionData.id;
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const sessions = await this.getAcademicSessions();
-        if (sessions.some((s) => s.id === sessionData.id)) {
-          throw new Error(`Session ${sessionData.id} already exists.`);
-        }
-        if (newSession.isActive) {
-          sessions.forEach((s) => (s.isActive = false));
-          await this.updateSettings({ activeSession: newSession.id });
-        }
-        sessions.push(newSession);
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "AcademicSessions", sessions);
-        invalidateWorksheetCache("AcademicSessions");
-      } catch (err) {
-        if (err.message?.includes("already exists")) throw err;
-        console.error("Google Sheets createAcademicSession failed:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const dup = await query(
+        "SELECT id FROM academic_sessions WHERE id = $1 OR name = $2",
+        [sessionId, sessionName]
+      );
+      if (dup.length > 0) {
+        throw new Error(`Session ${sessionName} already exists`);
       }
+
+      const created = await withTransaction(async (client) => {
+        if (sessionData.isActive) {
+          await client.query("UPDATE academic_sessions SET is_active = FALSE");
+          await client.query(
+            `UPDATE school_settings SET data = jsonb_set(data, '{activeSession}', to_jsonb($1::text)), updated_at = NOW() WHERE id = 'school_config'`,
+            [sessionName]
+          );
+        }
+        const res = await client.query(
+          `INSERT INTO academic_sessions (id, name, start_date, end_date, is_active)
+           VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+          [sessionId, sessionName, sessionData.startDate, sessionData.endDate, Boolean(sessionData.isActive)]
+        );
+        return res.rows[0];
+      });
+      return mapSessionRow(created);
     }
 
     const db = await readLocalDatabase();
-    const existing = db.academicSessions.find((s) => s.id === sessionData.id);
-    if (existing && !isGoogleSheetsConfigured()) {
-      throw new Error(`Session ${sessionData.id} already exists.`);
+    const existing = db.academicSessions.find((s) => s.id === sessionId || s.name === sessionName);
+    if (existing) {
+      throw new Error(`Session ${sessionName} already exists`);
     }
-    if (sessionData.isActive) {
-      db.academicSessions.forEach((s) => (s.isActive = false));
-      db.settings.activeSession = sessionData.id;
+
+    const newSession = {
+      id: sessionId,
+      name: sessionName,
+      startDate: sessionData.startDate,
+      endDate: sessionData.endDate,
+      isActive: Boolean(sessionData.isActive),
+    };
+
+    if (newSession.isActive) {
+      db.academicSessions.forEach((s) => {
+        s.isActive = false;
+      });
+      db.settings.activeSession = newSession.name;
     }
-    if (!existing) {
-      db.academicSessions.push(newSession);
-    }
+
+    db.academicSessions.push(newSession);
     await writeLocalDatabase(db);
     return newSession;
   },
 
   async setActiveSession(sessionId) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const sessions = await this.getAcademicSessions();
-        const found = sessions.find((s) => s.id === sessionId);
-        if (!found) throw new Error(`Session ${sessionId} not found`);
-
-        sessions.forEach((s) => (s.isActive = s.id === sessionId));
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "AcademicSessions", sessions);
-        await this.updateSettings({ activeSession: sessionId });
-        invalidateWorksheetCache("AcademicSessions");
-      } catch (err) {
-        console.error("Google Sheets setActiveSession failed:", err.message);
-        if (err.message?.includes("not found")) throw err;
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const targetRows = await query(
+        "SELECT * FROM academic_sessions WHERE id = $1 OR name = $1 LIMIT 1",
+        [sessionId]
+      );
+      if (targetRows.length === 0) {
+        throw new Error(`Session ${sessionId} not found`);
       }
+      const target = targetRows[0];
+
+      const updated = await withTransaction(async (client) => {
+        await client.query("UPDATE academic_sessions SET is_active = FALSE");
+        const res = await client.query(
+          "UPDATE academic_sessions SET is_active = TRUE WHERE id = $1 RETURNING *",
+          [target.id]
+        );
+        await client.query(
+          `UPDATE school_settings SET data = jsonb_set(data, '{activeSession}', to_jsonb($1::text)), updated_at = NOW() WHERE id = 'school_config'`,
+          [target.name]
+        );
+        return res.rows[0];
+      });
+
+      return mapSessionRow(updated);
     }
 
     const db = await readLocalDatabase();
-    const session = db.academicSessions.find((s) => s.id === sessionId);
-    if (!session && !isGoogleSheetsConfigured()) throw new Error(`Session ${sessionId} not found`);
-    if (session) {
-      db.academicSessions.forEach((s) => (s.isActive = s.id === sessionId));
-      db.settings.activeSession = sessionId;
-      await writeLocalDatabase(db);
+    const session = db.academicSessions.find((s) => s.id === sessionId || s.name === sessionId);
+    if (!session) {
+      throw new Error(`Session ${sessionId} not found`);
     }
-    return session || { id: sessionId, name: sessionId, isActive: true };
+
+    db.academicSessions.forEach((s) => {
+      s.isActive = s.id === session.id || s.name === session.name;
+    });
+
+    db.settings.activeSession = session.name;
+    await writeLocalDatabase(db);
+    return session;
   },
 
   /**
-   * Classes & Subjects
+   * Classes & Sections Module
    */
   async getClasses() {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Classes");
-        if (rows && rows.length > 0) {
-          return rows.map((r) => {
-            let sections = r.sections;
-            if (typeof sections === "string") {
-              try {
-                if (sections.startsWith("[")) {
-                  sections = JSON.parse(sections);
-                } else {
-                  sections = sections.split(",").map((s) => s.trim()).filter(Boolean);
-                }
-              } catch {
-                sections = sections.split(",").map((s) => s.trim()).filter(Boolean);
-              }
-            }
-            if (!Array.isArray(sections) || sections.length === 0) {
-              sections = ["A", "B"];
-            }
-            return {
-              ...r,
-              sections,
-            };
-          });
-        } else {
-          // Initialize Google Sheets with default classes
-          const initialClasses = getInitialDatabase().classes.map((c) => ({
-            ...c,
-            sections: Array.isArray(c.sections) ? c.sections.join(", ") : "A, B",
-            createdAt: new Date().toISOString(),
-          }));
-          await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Classes", initialClasses);
-          return getInitialDatabase().classes;
-        }
-      } catch (err) {
-        console.warn("Google Sheets Classes read failed, using fallback:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("SELECT * FROM classes ORDER BY created_at ASC");
+      return rows.map(mapClassRow);
     }
 
     const db = await readLocalDatabase();
@@ -1004,131 +1039,152 @@ export const storageService = {
   },
 
   async createClass(classData) {
-    const rawSections = classData.sections || ["A", "B"];
-    const sectionsArray = Array.isArray(rawSections)
-      ? rawSections
-      : String(rawSections).split(",").map((s) => s.trim()).filter(Boolean);
+    const cleanName = classData.name.trim();
+    const sections =
+      Array.isArray(classData.sections) && classData.sections.length > 0
+        ? classData.sections.map((s) => String(s).trim().toUpperCase()).filter(Boolean)
+        : ["A"];
 
-    const newClass = {
-      id: `cls-${Date.now()}`,
-      name: classData.name,
-      level: classData.level || "Primary",
-      sections: sectionsArray,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const liveClasses = await this.getClasses();
-        if (liveClasses.some((c) => c.name.toLowerCase() === classData.name.toLowerCase())) {
-          throw new Error(`Class ${classData.name} already exists`);
-        }
-        await appendWorksheetRow(process.env.GOOGLE_SHEET_ID, "Classes", {
-          id: newClass.id,
-          name: newClass.name,
-          level: newClass.level,
-          sections: newClass.sections.join(", "),
-          createdAt: newClass.createdAt,
-        });
-        invalidateWorksheetCache("Classes");
-      } catch (err) {
-        if (err.message?.includes("already exists")) throw err;
-        console.error("Google Sheets createClass failed:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const existing = await query(
+        "SELECT id FROM classes WHERE LOWER(name) = LOWER($1)",
+        [cleanName]
+      );
+      if (existing.length > 0) {
+        throw new Error(`Class ${cleanName} already exists`);
       }
+
+      const id = `cls-${Date.now()}`;
+      const rows = await query(
+        `INSERT INTO classes (id, name, level, sections) VALUES ($1, $2, $3, $4) RETURNING *`,
+        [id, cleanName, classData.level || "Primary", sections]
+      );
+      return mapClassRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
-    const existing = db.classes.find((c) => c.name.toLowerCase() === classData.name.toLowerCase());
-    if (existing && !isGoogleSheetsConfigured()) throw new Error(`Class ${classData.name} already exists`);
-    if (!existing) {
-      db.classes.push(newClass);
-      await writeLocalDatabase(db);
+    const existing = db.classes.find((c) => c.name?.toLowerCase() === cleanName.toLowerCase());
+    if (existing) {
+      throw new Error(`Class ${cleanName} already exists`);
     }
+
+    const newClass = {
+      id: `cls-${Date.now()}`,
+      name: cleanName,
+      level: classData.level || "Primary",
+      sections,
+    };
+
+    db.classes.push(newClass);
+    await writeLocalDatabase(db);
     return newClass;
   },
 
-  async checkClassDependencies(classIdOrName) {
+  async checkClassDependencies(nameOrId) {
     const classes = await this.getClasses();
     const targetClass = classes.find(
-      (c) => c.id === classIdOrName || c.name.toLowerCase() === String(classIdOrName).toLowerCase()
+      (c) => c.id === nameOrId || c.name?.toLowerCase() === String(nameOrId).toLowerCase()
     );
-
     if (!targetClass) {
-      throw new Error(`Class "${classIdOrName}" not found`);
+      throw new Error(`Class "${nameOrId}" not found`);
     }
 
-    // Get students in this class
-    let students = [];
-    try {
-      const studentResult = await this.getStudents({ limit: 10000 });
-      students = (studentResult.students || []).filter(
-        (s) => s.className?.toLowerCase() === targetClass.name.toLowerCase()
-      );
-    } catch (err) {
-      console.warn("Could not fetch students for dependency check:", err.message);
+    const className = targetClass.name;
+
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const [stuRes, schedRes, mrkRes, feeRes] = await Promise.all([
+        query("SELECT COUNT(*)::int AS cnt FROM students WHERE LOWER(class_name) = LOWER($1)", [className]),
+        query("SELECT COUNT(*)::int AS cnt FROM examination_schedule WHERE LOWER(class_name) = LOWER($1)", [className]),
+        query("SELECT COUNT(*)::int AS cnt FROM marks WHERE LOWER(class_name) = LOWER($1)", [className]),
+        query("SELECT COUNT(*)::int AS cnt FROM fee_structures WHERE LOWER(class_name) = LOWER($1)", [className]),
+      ]);
+
+      const studentsCount = stuRes[0]?.cnt || 0;
+      const schedulesCount = schedRes[0]?.cnt || 0;
+      const marksCount = mrkRes[0]?.cnt || 0;
+      const feeCount = feeRes[0]?.cnt || 0;
+
+      return {
+        exists: true,
+        classItem: targetClass,
+        className,
+        studentsCount,
+        schedulesCount,
+        marksCount,
+        feeCount,
+        hasDependencies: studentsCount > 0 || schedulesCount > 0 || marksCount > 0 || feeCount > 0,
+      };
     }
 
-    // Get exam schedules for this class
-    let schedules = [];
-    try {
-      schedules = await this.getExaminationSchedule("", "", targetClass.name);
-    } catch (err) {
-      console.warn("Could not fetch schedules for dependency check:", err.message);
-    }
-
-    // Get marks for this class
-    let marks = [];
-    try {
-      marks = await this.getMarks({ className: targetClass.name });
-    } catch (err) {
-      console.warn("Could not fetch marks for dependency check:", err.message);
-    }
-
-    const hasDependencies = students.length > 0 || schedules.length > 0 || marks.length > 0;
+    const db = await readLocalDatabase();
+    const studentsCount = db.students.filter((s) => s.className?.toLowerCase() === className.toLowerCase()).length;
+    const schedulesCount = db.examinationSchedule.filter((s) => s.className?.toLowerCase() === className.toLowerCase()).length;
+    const marksCount = db.marks.filter((m) => m.className?.toLowerCase() === className.toLowerCase()).length;
+    const feeCount = db.feeStructure.filter((f) => f.className?.toLowerCase() === className.toLowerCase()).length;
 
     return {
+      exists: true,
       classItem: targetClass,
-      studentsCount: students.length,
-      schedulesCount: schedules.length,
-      marksCount: marks.length,
-      hasDependencies,
+      className,
+      studentsCount,
+      schedulesCount,
+      marksCount,
+      feeCount,
+      hasDependencies: studentsCount > 0 || schedulesCount > 0 || marksCount > 0 || feeCount > 0,
     };
   },
 
-  async deleteClass(classIdOrName, force = false) {
-    const deps = await this.checkClassDependencies(classIdOrName);
+  async deleteClass(target, force = false) {
+    const deps = await this.checkClassDependencies(target);
     const targetClass = deps.classItem;
 
-    if (!force && deps.hasDependencies) {
+    if (deps.hasDependencies && !force) {
       const details = [];
       if (deps.studentsCount > 0) details.push(`${deps.studentsCount} enrolled student(s)`);
       if (deps.schedulesCount > 0) details.push(`${deps.schedulesCount} timetable schedule(s)`);
       if (deps.marksCount > 0) details.push(`${deps.marksCount} mark record(s)`);
-      throw new Error(
+      if (deps.feeCount > 0) details.push(`${deps.feeCount} fee structure(s)`);
+      const err = new Error(
         `Class "${targetClass.name}" has related data (${details.join(", ")}). Confirmation required to delete.`
       );
+      err.requiresConfirmation = true;
+      err.dependencies = deps;
+      throw err;
     }
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Classes");
-        const remaining = rows.filter(
-          (c) => c.id !== targetClass.id && c.name?.toLowerCase() !== targetClass.name.toLowerCase()
-        );
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Classes", remaining);
-        invalidateWorksheetCache("Classes");
-      } catch (err) {
-        console.error("Google Sheets deleteClass failed:", err.message);
-        throw err;
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      await withTransaction(async (client) => {
+        if (force && deps.hasDependencies) {
+          await client.query("DELETE FROM marks WHERE LOWER(class_name) = LOWER($1)", [targetClass.name]);
+          await client.query("DELETE FROM fee_payments WHERE LOWER(class_name) = LOWER($1)", [targetClass.name]);
+          await client.query("DELETE FROM student_enrollments WHERE LOWER(class_name) = LOWER($1)", [targetClass.name]);
+          await client.query("DELETE FROM students WHERE LOWER(class_name) = LOWER($1)", [targetClass.name]);
+          await client.query("DELETE FROM examination_schedule WHERE LOWER(class_name) = LOWER($1)", [targetClass.name]);
+          await client.query("DELETE FROM fee_structures WHERE LOWER(class_name) = LOWER($1)", [targetClass.name]);
+        }
+        await client.query("DELETE FROM classes WHERE id = $1", [targetClass.id]);
+      });
+
+      return {
+        success: true,
+        deletedClass: targetClass.name,
+        dependencies: deps,
+      };
     }
 
     const db = await readLocalDatabase();
-    db.classes = (db.classes || []).filter(
-      (c) => c.id !== targetClass.id && c.name?.toLowerCase() !== targetClass.name.toLowerCase()
-    );
-    await writeLocalDatabase(db);
+    if (force && deps.hasDependencies) {
+      db.students = db.students.filter((s) => s.className !== targetClass.name);
+      db.marks = db.marks.filter((m) => m.className !== targetClass.name);
+      db.examinationSchedule = db.examinationSchedule.filter((s) => s.className !== targetClass.name);
+      db.feeStructure = db.feeStructure.filter((f) => f.className !== targetClass.name);
+    }
 
+    db.classes = db.classes.filter((c) => c.id !== targetClass.id);
+    await writeLocalDatabase(db);
     return {
       success: true,
       deletedClass: targetClass.name,
@@ -1136,100 +1192,80 @@ export const storageService = {
     };
   },
 
-  async updateClassSections(classIdOrName, newSections) {
-    const classes = await this.getClasses();
-    const targetClass = classes.find(
-      (c) => c.id === classIdOrName || c.name.toLowerCase() === String(classIdOrName).toLowerCase()
-    );
-    if (!targetClass) {
-      throw new Error(`Class "${classIdOrName}" not found`);
-    }
-
-    const cleanedSections = Array.from(
+  async updateClassSections(target, newSections) {
+    const validSections = Array.from(
       new Set(
         (Array.isArray(newSections) ? newSections : String(newSections).split(","))
-          .map((s) => s.trim().toUpperCase())
+          .map((s) => String(s).trim().toUpperCase())
           .filter(Boolean)
       )
     );
-
-    if (cleanedSections.length === 0) {
+    if (validSections.length === 0) {
       throw new Error("A class must have at least one section.");
     }
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Classes");
-        const idx = rows.findIndex(
-          (r) => r.id === targetClass.id || r.name?.toLowerCase() === targetClass.name.toLowerCase()
-        );
-        if (idx >= 0) {
-          rows[idx] = {
-            ...rows[idx],
-            sections: cleanedSections.join(", "),
-          };
-        } else {
-          rows.push({
-            id: targetClass.id || `cls-${Date.now()}`,
-            name: targetClass.name,
-            level: targetClass.level || "Primary",
-            sections: cleanedSections.join(", "),
-            createdAt: targetClass.createdAt || new Date().toISOString(),
-          });
-        }
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Classes", rows);
-        invalidateWorksheetCache("Classes");
-      } catch (err) {
-        console.error("Google Sheets updateClassSections failed:", err.message);
-        throw err;
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        `UPDATE classes SET sections = $2
+         WHERE id = $1 OR LOWER(name) = LOWER($1)
+         RETURNING *`,
+        [target, validSections]
+      );
+      if (rows.length === 0) {
+        throw new Error(`Class ${target} not found`);
       }
+      return mapClassRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
-    const localIdx = (db.classes || []).findIndex(
-      (c) => c.id === targetClass.id || c.name.toLowerCase() === targetClass.name.toLowerCase()
-    );
-    if (localIdx >= 0) {
-      db.classes[localIdx].sections = cleanedSections;
-      await writeLocalDatabase(db);
+    const cls = db.classes.find((c) => c.id === target || c.name?.toLowerCase() === target?.toLowerCase());
+    if (!cls) {
+      throw new Error(`Class ${target} not found`);
     }
 
-    return {
-      id: targetClass.id,
-      name: targetClass.name,
-      level: targetClass.level,
-      sections: cleanedSections,
-    };
+    cls.sections = validSections;
+    await writeLocalDatabase(db);
+    return cls;
   },
 
   async checkSectionDependencies(className, sectionName) {
-    let studentsCount = 0;
-    let marksCount = 0;
-    try {
-      const studentResult = await this.getStudents({ limit: 10000 });
-      const students = (studentResult.students || []).filter(
-        (s) =>
-          s.className?.toLowerCase() === String(className).toLowerCase() &&
-          s.section?.trim().toUpperCase() === String(sectionName).trim().toUpperCase()
-      );
-      studentsCount = students.length;
-    } catch (err) {
-      console.warn("Could not check student section dependencies:", err.message);
+    const cleanSection = String(sectionName).trim().toUpperCase();
+
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const [stuRes, mrkRes] = await Promise.all([
+        query(
+          "SELECT COUNT(*)::int AS cnt FROM students WHERE LOWER(class_name) = LOWER($1) AND UPPER(TRIM(section)) = $2",
+          [className, cleanSection]
+        ),
+        query(
+          "SELECT COUNT(*)::int AS cnt FROM marks WHERE LOWER(class_name) = LOWER($1) AND UPPER(TRIM(section)) = $2",
+          [className, cleanSection]
+        ),
+      ]);
+      const studentsCount = stuRes[0]?.cnt || 0;
+      const marksCount = mrkRes[0]?.cnt || 0;
+      return {
+        className,
+        section: cleanSection,
+        studentsCount,
+        marksCount,
+        hasDependencies: studentsCount > 0 || marksCount > 0,
+      };
     }
 
-    try {
-      const marks = await this.getMarks({ className });
-      const sectionMarks = marks.filter(
-        (m) => m.section?.trim().toUpperCase() === String(sectionName).trim().toUpperCase()
-      );
-      marksCount = sectionMarks.length;
-    } catch (err) {
-      console.warn("Could not check marks section dependencies:", err.message);
-    }
+    const db = await readLocalDatabase();
+    const studentsCount = db.students.filter(
+      (s) => s.className === className && String(s.section).trim().toUpperCase() === cleanSection
+    ).length;
+    const marksCount = db.marks.filter(
+      (m) => m.className === className && String(m.section).trim().toUpperCase() === cleanSection
+    ).length;
 
     return {
       className,
-      section: sectionName,
+      section: cleanSection,
       studentsCount,
       marksCount,
       hasDependencies: studentsCount > 0 || marksCount > 0,
@@ -1237,36 +1273,29 @@ export const storageService = {
   },
 
   async getSubjects(className) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        "SELECT subject_name FROM subjects WHERE LOWER(class_name) = LOWER($1) ORDER BY created_at ASC",
+        [className]
+      );
+      if (rows.length > 0) return rows.map((r) => r.subject_name);
+      return ["English", "Mathematics", "Science", "Social Studies", "Hindi"];
+    }
+
     const db = await readLocalDatabase();
     const found = db.subjects?.find((s) => s.className === className);
-    if (found) return found.subjects;
-    return ["English", "Mathematics", "Science", "Social Studies", "Hindi"];
+    return found ? found.subjects : ["English", "Mathematics", "Science", "Social Studies", "Hindi"];
   },
 
   /**
-   * Examinations & Schedule
+   * Examinations Module
    */
   async getExaminations() {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Examinations");
-        if (rows && rows.length > 0) {
-          return rows.map((r) => ({
-            ...r,
-            weightage: Number(r.weightage) || 0,
-          }));
-        } else {
-          // Initialize Google Sheets with default examinations
-          const initialExams = getInitialDatabase().examinations.map((e) => ({
-            ...e,
-            createdAt: new Date().toISOString(),
-          }));
-          await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Examinations", initialExams);
-          return initialExams;
-        }
-      } catch (err) {
-        console.warn("Google Sheets Examinations read failed, using fallback:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("SELECT * FROM examinations ORDER BY created_at ASC");
+      return rows.map(mapExamRow);
     }
 
     const db = await readLocalDatabase();
@@ -1274,128 +1303,140 @@ export const storageService = {
   },
 
   async createExamination(examData) {
-    const newExam = {
-      id: examData.id || `exam-${Date.now()}`,
-      name: examData.name,
-      term: examData.term || "Term 1",
-      weightage: Number(examData.weightage) || 0,
-      createdAt: new Date().toISOString(),
-    };
+    const cleanName = examData.name.trim();
+    const term = examData.term || "Term 1";
+    const weightage = Number(examData.weightage) || 100;
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        await appendWorksheetRow(process.env.GOOGLE_SHEET_ID, "Examinations", newExam);
-        invalidateWorksheetCache("Examinations");
-      } catch (err) {
-        console.error("Google Sheets createExamination failed:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const dup = await query("SELECT id FROM examinations WHERE LOWER(name) = LOWER($1)", [cleanName]);
+      if (dup.length > 0) {
+        throw new Error(`Examination ${cleanName} already exists`);
       }
+
+      const id = `exam-${Date.now()}`;
+      const rows = await query(
+        "INSERT INTO examinations (id, name, term, weightage) VALUES ($1, $2, $3, $4) RETURNING *",
+        [id, cleanName, term, weightage]
+      );
+      return mapExamRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
+    const existing = db.examinations.find((e) => e.name?.toLowerCase() === cleanName.toLowerCase());
+    if (existing) {
+      throw new Error(`Examination ${cleanName} already exists`);
+    }
+
+    const newExam = {
+      id: `exam-${Date.now()}`,
+      name: cleanName,
+      term,
+      weightage,
+    };
+
     db.examinations.push(newExam);
     await writeLocalDatabase(db);
     return newExam;
   },
 
-  async checkExaminationDependencies(examIdOrName) {
+  async checkExaminationDependencies(nameOrId) {
     const examinations = await this.getExaminations();
     const targetExam = examinations.find(
-      (e) => e.id === examIdOrName || e.name.toLowerCase() === String(examIdOrName).toLowerCase()
+      (e) => e.id === nameOrId || e.name?.toLowerCase() === String(nameOrId).toLowerCase()
     );
-
     if (!targetExam) {
-      throw new Error(`Examination "${examIdOrName}" not found`);
+      throw new Error(`Examination "${nameOrId}" not found`);
     }
 
-    // Get schedules linked to this examination
-    let schedules = [];
-    try {
-      schedules = await this.getExaminationSchedule(targetExam.name);
-    } catch (err) {
-      console.warn("Could not check exam schedule dependencies:", err.message);
-    }
-
-    // Get marks recorded under this examination
-    let marks = [];
-    try {
-      marks = await this.getMarks({ examinationName: targetExam.name });
-    } catch (err) {
-      console.warn("Could not check marks dependencies:", err.message);
-    }
-
-    const hasDependencies = schedules.length > 0 || marks.length > 0;
-
-    return {
-      exam: targetExam,
-      schedulesCount: schedules.length,
-      marksCount: marks.length,
-      hasDependencies,
-    };
-  },
-
-  async deleteExamination(examIdOrName, cascade = false) {
-    const deps = await this.checkExaminationDependencies(examIdOrName);
-    const targetExam = deps.exam;
-
-    if (!cascade && deps.hasDependencies) {
-      const details = [];
-      if (deps.schedulesCount > 0) details.push(`${deps.schedulesCount} timetable schedule item(s)`);
-      if (deps.marksCount > 0) details.push(`${deps.marksCount} student mark record(s)`);
-      throw new Error(
-        `Examination "${targetExam.name}" has related data (${details.join(", ")}). Confirmation required to delete.`
-      );
-    }
-
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Examinations");
-        const remaining = rows.filter(
-          (e) => e.id !== targetExam.id && e.name?.toLowerCase() !== targetExam.name.toLowerCase()
-        );
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Examinations", remaining);
-        invalidateWorksheetCache("Examinations");
-
-        if (cascade) {
-          // Remove linked schedules
-          if (deps.schedulesCount > 0) {
-            const schedRows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule");
-            const remainingSched = schedRows.filter(
-              (s) => s.examinationName?.toLowerCase() !== targetExam.name.toLowerCase()
-            );
-            await setWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule", remainingSched);
-            invalidateWorksheetCache("ExaminationSchedule");
-          }
-
-          // Remove linked marks
-          if (deps.marksCount > 0) {
-            const marksRows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Marks");
-            const remainingMarks = marksRows.filter(
-              (m) => m.examinationName?.toLowerCase() !== targetExam.name.toLowerCase()
-            );
-            await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Marks", remainingMarks);
-            invalidateWorksheetCache("Marks");
-          }
-        }
-      } catch (err) {
-        console.error("Google Sheets deleteExamination failed:", err.message);
-        throw err;
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const [schedRes, mrkRes] = await Promise.all([
+        query("SELECT COUNT(*)::int AS cnt FROM examination_schedule WHERE LOWER(examination_name) = LOWER($1)", [
+          targetExam.name,
+        ]),
+        query("SELECT COUNT(*)::int AS cnt FROM marks WHERE LOWER(examination_name) = LOWER($1)", [
+          targetExam.name,
+        ]),
+      ]);
+      const schedulesCount = schedRes[0]?.cnt || 0;
+      const marksCount = mrkRes[0]?.cnt || 0;
+      return {
+        exists: true,
+        exam: targetExam,
+        examName: targetExam.name,
+        schedulesCount,
+        marksCount,
+        hasDependencies: schedulesCount > 0 || marksCount > 0,
+      };
     }
 
     const db = await readLocalDatabase();
-    db.examinations = (db.examinations || []).filter(
-      (e) => e.id !== targetExam.id && e.name?.toLowerCase() !== targetExam.name.toLowerCase()
-    );
+    const schedulesCount = db.examinationSchedule.filter(
+      (s) => s.examinationName?.toLowerCase() === targetExam.name.toLowerCase()
+    ).length;
+    const marksCount = db.marks.filter(
+      (m) => m.examinationName?.toLowerCase() === targetExam.name.toLowerCase()
+    ).length;
+
+    return {
+      exists: true,
+      exam: targetExam,
+      examName: targetExam.name,
+      schedulesCount,
+      marksCount,
+      hasDependencies: schedulesCount > 0 || marksCount > 0,
+    };
+  },
+
+  async deleteExamination(target, cascade = false) {
+    const deps = await this.checkExaminationDependencies(target);
+    const targetExam = deps.exam;
+
+    if (deps.hasDependencies && !cascade) {
+      const details = [];
+      if (deps.schedulesCount > 0) details.push(`${deps.schedulesCount} timetable schedule item(s)`);
+      if (deps.marksCount > 0) details.push(`${deps.marksCount} student mark record(s)`);
+      const err = new Error(
+        `Examination "${targetExam.name}" has related data (${details.join(", ")}). Confirmation required to delete.`
+      );
+      err.requiresConfirmation = true;
+      err.dependencies = deps;
+      throw err;
+    }
+
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      await withTransaction(async (client) => {
+        if (cascade) {
+          await client.query("DELETE FROM examination_schedule WHERE LOWER(examination_name) = LOWER($1)", [
+            targetExam.name,
+          ]);
+          await client.query("DELETE FROM marks WHERE LOWER(examination_name) = LOWER($1)", [
+            targetExam.name,
+          ]);
+        }
+        await client.query("DELETE FROM examinations WHERE id = $1", [targetExam.id]);
+      });
+
+      return {
+        success: true,
+        deletedExam: targetExam.name,
+        cascade,
+        dependencies: deps,
+      };
+    }
+
+    const db = await readLocalDatabase();
     if (cascade) {
-      db.examinationSchedule = (db.examinationSchedule || []).filter(
+      db.examinationSchedule = db.examinationSchedule.filter(
         (s) => s.examinationName?.toLowerCase() !== targetExam.name.toLowerCase()
       );
-      db.marks = (db.marks || []).filter(
-        (m) => m.examinationName?.toLowerCase() !== targetExam.name.toLowerCase()
-      );
+      db.marks = db.marks.filter((m) => m.examinationName?.toLowerCase() !== targetExam.name.toLowerCase());
     }
-    await writeLocalDatabase(db);
 
+    db.examinations = db.examinations.filter((e) => e.id !== targetExam.id);
+    await writeLocalDatabase(db);
     return {
       success: true,
       deletedExam: targetExam.name,
@@ -1404,132 +1445,171 @@ export const storageService = {
     };
   },
 
-  async getExaminationSchedule(examinationName, session, className) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule");
-        if (rows && rows.length > 0) {
-          let list = rows.map((s) => ({
-            ...s,
-            maxMarks: Number(s.maxMarks) || 100,
-            passMarks: Number(s.passMarks) || 33,
-          }));
-          if (examinationName) list = list.filter((s) => s.examinationName === examinationName);
-          if (session) list = list.filter((s) => s.academicSession === session);
-          if (className) list = list.filter((s) => s.className === className);
-          return list;
-        }
-      } catch (err) {
-        console.warn("Google Sheets ExaminationSchedule read failed, using fallback:", err.message);
+  async getExaminationSchedule(examName, session, className) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const conditions = [];
+      const params = [];
+      if (examName) {
+        params.push(examName);
+        conditions.push(`examination_name = $${params.length}`);
       }
+      if (session) {
+        params.push(session);
+        conditions.push(`academic_session = $${params.length}`);
+      }
+      if (className) {
+        params.push(className);
+        conditions.push(`class_name = $${params.length}`);
+      }
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+      const rows = await query(
+        `SELECT * FROM examination_schedule ${whereClause} ORDER BY exam_date ASC, start_time ASC`,
+        params
+      );
+      return rows.map(mapScheduleRow);
     }
 
     const db = await readLocalDatabase();
-    let list = db.examinationSchedule || [];
-    if (examinationName) list = list.filter((s) => s.examinationName === examinationName);
-    if (session) list = list.filter((s) => s.academicSession === session);
-    if (className) list = list.filter((s) => s.className === className);
-    return list;
+    let sched = db.examinationSchedule || [];
+    if (examName) sched = sched.filter((s) => s.examinationName === examName);
+    if (session) sched = sched.filter((s) => s.academicSession === session);
+    if (className) sched = sched.filter((s) => s.className === className);
+    return sched;
   },
 
-  async saveExaminationScheduleItem(scheduleItem) {
-    const item = {
-      id: scheduleItem.id || `sch-${Date.now()}`,
-      ...scheduleItem,
-      maxMarks: Number(scheduleItem.maxMarks) || 100,
-      passMarks: Number(scheduleItem.passMarks) || 33,
-    };
+  async saveExaminationScheduleItem(item) {
+    const id = item.id || `sch-${Date.now()}`;
+    const maxMarks = Number(item.maxMarks) || 100;
+    const passMarks = Number(item.passMarks) || 33;
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule");
-        const idx = rows.findIndex((s) => s.id === item.id);
-        if (idx >= 0) {
-          rows[idx] = item;
-        } else {
-          rows.push(item);
-        }
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule", rows);
-        invalidateWorksheetCache("ExaminationSchedule");
-      } catch (err) {
-        console.error("Google Sheets saveExaminationScheduleItem failed:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const existing = await query(
+        `SELECT id FROM examination_schedule
+         WHERE id = $1 OR (examination_name = $2 AND academic_session = $3 AND class_name = $4 AND subject = $5)
+         LIMIT 1`,
+        [id, item.examinationName, item.academicSession, item.className, item.subject]
+      );
+
+      if (existing.length > 0) {
+        const rows = await query(
+          `UPDATE examination_schedule SET
+             examination_name = $2, academic_session = $3, class_name = $4, subject = $5,
+             exam_date = $6, start_time = $7, end_time = $8, room_number = $9,
+             max_marks = $10, pass_marks = $11
+           WHERE id = $1 RETURNING *`,
+          [
+            existing[0].id,
+            item.examinationName,
+            item.academicSession,
+            item.className,
+            item.subject,
+            item.examDate,
+            item.startTime || "09:00 AM",
+            item.endTime || "12:00 PM",
+            item.roomNumber || "",
+            maxMarks,
+            passMarks,
+          ]
+        );
+        return mapScheduleRow(rows[0]);
       }
+
+      const rows = await query(
+        `INSERT INTO examination_schedule
+           (id, examination_name, academic_session, class_name, subject, exam_date, start_time, end_time, room_number, max_marks, pass_marks)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         RETURNING *`,
+        [
+          id,
+          item.examinationName,
+          item.academicSession,
+          item.className,
+          item.subject,
+          item.examDate,
+          item.startTime || "09:00 AM",
+          item.endTime || "12:00 PM",
+          item.roomNumber || "",
+          maxMarks,
+          passMarks,
+        ]
+      );
+      return mapScheduleRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
-    const idx = db.examinationSchedule.findIndex((s) => s.id === item.id);
-    if (idx >= 0) {
-      db.examinationSchedule[idx] = item;
+    const existingIdx = db.examinationSchedule.findIndex(
+      (s) =>
+        s.id === item.id ||
+        (s.examinationName === item.examinationName &&
+          s.academicSession === item.academicSession &&
+          s.className === item.className &&
+          s.subject === item.subject)
+    );
+
+    const record = { ...item, id, maxMarks, passMarks };
+    if (existingIdx >= 0) {
+      db.examinationSchedule[existingIdx] = record;
     } else {
-      db.examinationSchedule.push(item);
+      db.examinationSchedule.push(record);
     }
+
     await writeLocalDatabase(db);
-    return item;
+    return record;
   },
 
-  async deleteExaminationScheduleItem(scheduleId) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule");
-        const remaining = rows.filter((s) => s.id !== scheduleId);
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "ExaminationSchedule", remaining);
-        invalidateWorksheetCache("ExaminationSchedule");
-      } catch (err) {
-        console.error("Google Sheets deleteExaminationScheduleItem failed:", err.message);
-        throw err;
+  async deleteExaminationScheduleItem(id) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("DELETE FROM examination_schedule WHERE id = $1 RETURNING *", [id]);
+      if (rows.length === 0) {
+        throw new Error(`Schedule item ${id} not found`);
       }
+      return mapScheduleRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
-    db.examinationSchedule = (db.examinationSchedule || []).filter((s) => s.id !== scheduleId);
+    const idx = db.examinationSchedule.findIndex((s) => s.id === id);
+    if (idx === -1) {
+      throw new Error(`Schedule item ${id} not found`);
+    }
+    const deleted = db.examinationSchedule.splice(idx, 1)[0];
     await writeLocalDatabase(db);
-
-    return { success: true, id: scheduleId };
+    return deleted;
   },
 
   /**
-   * Marks Management
+   * Marks Module
    */
-  async getMarks(filters = {}) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Marks");
-        if (rows && rows.length > 0) {
-          return this._filterMarks(rows, filters);
-        }
-      } catch (err) {
-        console.warn("Google Sheets Marks read failed, falling back to local:", err.message);
-      }
-    }
-
-    const db = await readLocalDatabase();
-    return this._filterMarks(db.marks || [], filters);
-  },
-
-  _filterMarks(records, filters) {
-    let result = records.map((m) => {
-      const isAbsent = parseBoolean(m.isAbsent);
-      const graceMarks = Number(m.graceMarks) || 0;
-      const isGrace = parseBoolean(m.isGrace) || graceMarks > 0;
-      const marksObtained = isAbsent ? 0 : Number(m.marksObtained) || 0;
+  _filterMarks(rows, filters = {}) {
+    let result = (rows || []).map((r) => {
+      const isAbsent = parseBoolean(r.isAbsent);
+      const graceMarks = Number(r.graceMarks ?? 0);
+      const isGrace = parseBoolean(r.isGrace) || graceMarks > 0;
+      const marksObtained = isAbsent ? 0 : Number(r.marksObtained ?? 0);
       return {
-        ...m,
+        ...r,
+        marksObtained,
+        maxMarks: Number(r.maxMarks ?? 100),
+        passMarks: Number(r.passMarks ?? 33),
+        graceMarks,
         isAbsent,
         isGrace,
-        graceMarks,
-        marksObtained,
-        maxMarks: Number(m.maxMarks) || 100,
-        passMarks: Number(m.passMarks) || 33,
       };
     });
+
+    const session = filters.academicSession || filters.session;
+    const examName = filters.examinationName || filters.examName;
+
     if (filters.admissionNumber) {
       result = result.filter((m) => m.admissionNumber === filters.admissionNumber);
     }
-    if (filters.academicSession) {
-      result = result.filter((m) => m.academicSession === filters.academicSession);
+    if (session) {
+      result = result.filter((m) => m.academicSession === session);
     }
-    if (filters.examinationName) {
-      result = result.filter((m) => m.examinationName === filters.examinationName);
+    if (examName) {
+      result = result.filter((m) => m.examinationName === examName);
     }
     if (filters.className) {
       result = result.filter((m) => m.className === filters.className);
@@ -1537,10 +1617,45 @@ export const storageService = {
     return result;
   },
 
-  async saveMarksBatch(marksPayload) {
-    const { admissionNumber, academicSession, examinationName, className, section, subjects, teacherRemarks } = marksPayload;
+  async getMarks(filters = {}) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const conditions = [];
+      const params = [];
 
-    const savedRecords = subjects.map((sub) => {
+      const session = filters.academicSession || filters.session;
+      const examName = filters.examinationName || filters.examName;
+
+      if (filters.admissionNumber) {
+        params.push(filters.admissionNumber);
+        conditions.push(`admission_number = $${params.length}`);
+      }
+      if (session) {
+        params.push(session);
+        conditions.push(`academic_session = $${params.length}`);
+      }
+      if (examName) {
+        params.push(examName);
+        conditions.push(`examination_name = $${params.length}`);
+      }
+      if (filters.className) {
+        params.push(filters.className);
+        conditions.push(`class_name = $${params.length}`);
+      }
+
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+      const rows = await query(`SELECT * FROM marks ${whereClause} ORDER BY recorded_at ASC`, params);
+      return rows.map(mapMarkRow);
+    }
+
+    const db = await readLocalDatabase();
+    return this._filterMarks(db.marks || [], filters);
+  },
+
+  async saveMarksBatch(data) {
+    const { admissionNumber, academicSession, examinationName, className, section, subjects, teacherRemarks } = data;
+
+    const prepared = subjects.map((sub) => {
       const maxMarks = Number(sub.maxMarks) || 100;
       const passMarks = Number(sub.passMarks) || 33;
       const isAbsent = parseBoolean(sub.isAbsent);
@@ -1549,10 +1664,10 @@ export const storageService = {
       const isGrace = parseBoolean(sub.isGrace) || graceMarks > 0;
       const effectiveMarks = marksObtained + graceMarks;
       const percentage = maxMarks > 0 ? (effectiveMarks / maxMarks) * 100 : 0;
-      const { grade } = calculateGrade(percentage);
+      const gradeResult = calculateGrade(percentage);
 
       return {
-        id: `mrk-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        id: `mrk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         admissionNumber,
         academicSession,
         examinationName,
@@ -1563,144 +1678,208 @@ export const storageService = {
         passMarks,
         marksObtained,
         graceMarks,
-        isGrace: Boolean(isGrace),
-        isAbsent: Boolean(isAbsent),
-        grade: isAbsent ? "AB" : grade,
+        isGrace,
+        isAbsent,
+        grade: isAbsent ? "AB" : gradeResult.grade,
         remarks: sub.remarks || (graceMarks > 0 ? `Passed with ${graceMarks} Grace Marks` : teacherRemarks || ""),
         recordedAt: new Date().toISOString(),
       };
     });
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const liveMarks = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Marks");
-        const filteredMarks = liveMarks.filter(
-          (m) =>
-            !(
-              m.admissionNumber === admissionNumber &&
-              m.academicSession === academicSession &&
-              m.examinationName === examinationName
-            )
-        );
-        const combined = [...filteredMarks, ...savedRecords];
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Marks", combined);
-        invalidateWorksheetCache("Marks");
-      } catch (err) {
-        console.error("Google Sheets Marks write failed:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const savedRows = await withTransaction(async (client) => {
+        const out = [];
+        for (const m of prepared) {
+          const res = await client.query(
+            `INSERT INTO marks (
+               id, admission_number, academic_session, examination_name, class_name, section,
+               subject, max_marks, pass_marks, marks_obtained, grace_marks, is_grace, is_absent, grade, remarks
+             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+             ON CONFLICT (admission_number, academic_session, examination_name, subject)
+             DO UPDATE SET
+               class_name = EXCLUDED.class_name,
+               section = EXCLUDED.section,
+               max_marks = EXCLUDED.max_marks,
+               pass_marks = EXCLUDED.pass_marks,
+               marks_obtained = EXCLUDED.marks_obtained,
+               grace_marks = EXCLUDED.grace_marks,
+               is_grace = EXCLUDED.is_grace,
+               is_absent = EXCLUDED.is_absent,
+               grade = EXCLUDED.grade,
+               remarks = EXCLUDED.remarks,
+               recorded_at = NOW()
+             RETURNING *`,
+            [
+              m.id,
+              m.admissionNumber,
+              m.academicSession,
+              m.examinationName,
+              m.className,
+              m.section,
+              m.subject,
+              m.maxMarks,
+              m.passMarks,
+              m.marksObtained,
+              m.graceMarks,
+              m.isGrace,
+              m.isAbsent,
+              m.grade,
+              m.remarks,
+            ]
+          );
+          out.push(res.rows[0]);
+        }
+        return out;
+      });
+      return savedRows.map(mapMarkRow);
     }
 
-    try {
-      const db = await readLocalDatabase();
-      db.marks = db.marks.filter(
-        (m) =>
-          !(
-            m.admissionNumber === admissionNumber &&
-            m.academicSession === academicSession &&
-            m.examinationName === examinationName
-          )
+    const db = await readLocalDatabase();
+    const savedRecords = [];
+    for (const m of prepared) {
+      const existingIdx = db.marks.findIndex(
+        (existing) =>
+          existing.admissionNumber === admissionNumber &&
+          existing.academicSession === academicSession &&
+          existing.examinationName === examinationName &&
+          existing.subject === m.subject
       );
-      savedRecords.forEach((r) => db.marks.push(r));
-      await writeLocalDatabase(db);
-    } catch {}
+      if (existingIdx >= 0) {
+        m.id = db.marks[existingIdx].id;
+        db.marks[existingIdx] = m;
+      } else {
+        db.marks.push(m);
+      }
+      savedRecords.push(m);
+    }
 
+    await writeLocalDatabase(db);
     return savedRecords;
   },
 
   /**
-   * Fee Management
+   * Fees Module
    */
   async getFeeStructures(session, className) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "FeeStructure");
-        if (rows && rows.length > 0) {
-          let list = rows.map((f) => ({
-            ...f,
-            amount: Number(f.amount) || 0,
-          }));
-          if (session) list = list.filter((f) => f.academicSession === session);
-          if (className) list = list.filter((f) => f.className === className);
-          return list;
-        } else {
-          const initialFee = getInitialDatabase().feeStructure || [];
-          if (initialFee.length > 0) {
-            await setWorksheetData(process.env.GOOGLE_SHEET_ID, "FeeStructure", initialFee);
-          }
-          let list = initialFee;
-          if (session) list = list.filter((f) => f.academicSession === session);
-          if (className) list = list.filter((f) => f.className === className);
-          return list;
-        }
-      } catch (err) {
-        console.warn("Google Sheets FeeStructure read failed, using fallback:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const conditions = [];
+      const params = [];
+      if (session) {
+        params.push(session);
+        conditions.push(`academic_session = $${params.length}`);
       }
+      if (className) {
+        params.push(className);
+        conditions.push(`class_name = $${params.length}`);
+      }
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+      const rows = await query(`SELECT * FROM fee_structures ${whereClause} ORDER BY created_at ASC`, params);
+      return rows.map(mapFeeStructureRow);
     }
 
     const db = await readLocalDatabase();
-    let list = db.feeStructure || [];
-    if (session) list = list.filter((f) => f.academicSession === session);
-    if (className) list = list.filter((f) => f.className === className);
-    return list;
+    let structures = db.feeStructure || [];
+    if (session) structures = structures.filter((s) => s.academicSession === session);
+    if (className) structures = structures.filter((s) => s.className === className);
+    return structures;
   },
 
   async saveFeeStructure(item) {
-    const newStructure = {
-      id: item.id || `fs-${Date.now()}`,
-      ...item,
-      amount: Number(item.amount) || 0,
-    };
+    const id = item.id || `fs-${Date.now()}`;
+    const amount = Number(item.amount) || 0;
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "FeeStructure");
-        const idx = rows.findIndex((f) => f.id === newStructure.id);
-        if (idx >= 0) {
-          rows[idx] = newStructure;
-        } else {
-          rows.push(newStructure);
-        }
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "FeeStructure", rows);
-        invalidateWorksheetCache("FeeStructure");
-      } catch (err) {
-        console.error("Google Sheets saveFeeStructure failed:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        `INSERT INTO fee_structures (id, academic_session, class_name, category, amount, frequency, due_date, description)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (academic_session, class_name, category)
+         DO UPDATE SET
+           amount = EXCLUDED.amount,
+           frequency = EXCLUDED.frequency,
+           due_date = EXCLUDED.due_date,
+           description = EXCLUDED.description
+         RETURNING *`,
+        [
+          id,
+          item.academicSession,
+          item.className,
+          item.category,
+          amount,
+          item.frequency || "Annual",
+          item.dueDate || "",
+          item.description || "",
+        ]
+      );
+      return mapFeeStructureRow(rows[0]);
     }
 
     const db = await readLocalDatabase();
-    const idx = db.feeStructure.findIndex((f) => f.id === newStructure.id);
-    if (idx >= 0) {
-      db.feeStructure[idx] = newStructure;
+    const existingIdx = db.feeStructure.findIndex(
+      (s) =>
+        s.id === item.id ||
+        (s.academicSession === item.academicSession &&
+          s.className === item.className &&
+          s.category === item.category)
+    );
+
+    const record = { ...item, id, amount };
+    if (existingIdx >= 0) {
+      db.feeStructure[existingIdx] = record;
     } else {
-      db.feeStructure.push(newStructure);
+      db.feeStructure.push(record);
     }
+
     await writeLocalDatabase(db);
-    return newStructure;
+    return record;
   },
 
   async getFeePayments(filters = {}) {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "FeePayments");
-        if (rows && rows.length > 0) {
-          return this._filterPayments(rows, filters);
-        }
-      } catch (err) {
-        console.warn("Google Sheets FeePayments read failed, falling back to local:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const conditions = [];
+      const params = [];
+
+      const session = filters.academicSession || filters.session;
+      if (filters.admissionNumber) {
+        params.push(filters.admissionNumber);
+        conditions.push(`admission_number = $${params.length}`);
       }
+      if (session) {
+        params.push(session);
+        conditions.push(`academic_session = $${params.length}`);
+      }
+      if (filters.className) {
+        params.push(filters.className);
+        conditions.push(`class_name = $${params.length}`);
+      }
+      if (filters.receiptNumber) {
+        params.push(filters.receiptNumber);
+        conditions.push(`receipt_number = $${params.length}`);
+      }
+
+      const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+      const rows = await query(
+        `SELECT * FROM fee_payments ${whereClause} ORDER BY payment_date DESC, created_at DESC`,
+        params
+      );
+      return rows.map(mapFeePaymentRow);
     }
 
     const db = await readLocalDatabase();
     return this._filterPayments(db.feePayments || [], filters);
   },
 
-  _filterPayments(payments, filters) {
+  _filterPayments(payments, filters = {}) {
     let result = [...payments];
+    const session = filters.academicSession || filters.session;
     if (filters.admissionNumber) {
       result = result.filter((p) => p.admissionNumber === filters.admissionNumber);
     }
-    if (filters.academicSession) {
-      result = result.filter((p) => p.academicSession === filters.academicSession);
+    if (session) {
+      result = result.filter((p) => p.academicSession === session);
     }
     if (filters.className) {
       result = result.filter((p) => p.className === filters.className);
@@ -1708,34 +1887,87 @@ export const storageService = {
     if (filters.receiptNumber) {
       result = result.filter((p) => p.receiptNumber === filters.receiptNumber);
     }
-
-    // Sort newest payments first
     result.sort((a, b) => new Date(b.paymentDate) - new Date(a.paymentDate));
     return result;
   },
 
   async recordFeePayment(paymentData) {
-    const db = await readLocalDatabase();
-    const count = db.feePayments.length + 1;
-    const year = new Date().getFullYear();
-    const receiptNumber = generateReceiptNumber(count, year);
-    const discountAmount = Number(paymentData.discountAmount) || 0;
+    const currentYear = new Date().getFullYear();
+    const amountPaid = Number(paymentData.amountPaid) || 0;
+    const discountAmount = Number(paymentData.discountAmount || 0);
     const discountReason = paymentData.discountReason || "";
+    const paymentDate = paymentData.paymentDate || new Date().toISOString().split("T")[0];
+
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const inserted = await withTransaction(async (client) => {
+        const countRes = await client.query("SELECT COUNT(*)::int AS cnt FROM fee_payments");
+        let seq = (countRes[0]?.cnt ?? countRes.rows?.[0]?.cnt ?? 0) + 1;
+        let receiptNumber = generateReceiptNumber(seq, currentYear);
+
+        // Ensure uniqueness even under concurrent inserts
+        const existsRes = await client.query("SELECT receipt_number FROM fee_payments WHERE receipt_number = $1", [
+          receiptNumber,
+        ]);
+        if ((existsRes.rows || existsRes).length > 0) {
+          receiptNumber = `${generateReceiptNumber(seq, currentYear)}-${Date.now().toString().slice(-4)}`;
+        }
+
+        const res = await client.query(
+          `INSERT INTO fee_payments (
+             receipt_number, admission_number, student_name, academic_session, class_name,
+             fee_category, amount_paid, discount_amount, discount_reason, payment_mode,
+             payment_date, transaction_ref, received_by, remarks
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+           RETURNING *`,
+          [
+            receiptNumber,
+            paymentData.admissionNumber,
+            paymentData.studentName,
+            paymentData.academicSession,
+            paymentData.className,
+            paymentData.feeCategory,
+            amountPaid,
+            discountAmount,
+            discountReason,
+            paymentData.paymentMode,
+            paymentDate,
+            paymentData.transactionRef || "",
+            paymentData.receivedBy || "Staff",
+            paymentData.remarks || "",
+          ]
+        );
+
+        await client.query(
+          `INSERT INTO audit_log (id, action, entity, entity_id, details, performed_by)
+           VALUES ($1, 'RECORD_FEE_PAYMENT', 'FeePayment', $2, $3, $4)`,
+          [
+            `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            receiptNumber,
+            `Collected ₹${amountPaid} from ${paymentData.admissionNumber} (${paymentData.feeCategory})`,
+            paymentData.receivedBy || "Staff",
+          ]
+        );
+
+        return res.rows[0];
+      });
+
+      return mapFeePaymentRow(inserted);
+    }
+
+    const db = await readLocalDatabase();
+    const nextSeq = db.feePayments.length + 1;
+    const receiptNumber = generateReceiptNumber(nextSeq, currentYear);
 
     const record = {
+      ...paymentData,
       receiptNumber,
-      admissionNumber: paymentData.admissionNumber,
-      studentName: paymentData.studentName,
-      academicSession: paymentData.academicSession,
-      className: paymentData.className,
-      feeCategory: paymentData.feeCategory,
-      amountPaid: Number(paymentData.amountPaid) || 0,
+      amountPaid,
       discountAmount,
       discountReason,
-      paymentMode: paymentData.paymentMode,
-      paymentDate: paymentData.paymentDate || new Date().toISOString().split("T")[0],
+      paymentDate,
       transactionRef: paymentData.transactionRef || "",
-      receivedBy: paymentData.receivedBy || "Cashier",
+      receivedBy: paymentData.receivedBy || "Staff",
       remarks: paymentData.remarks || "",
       createdAt: new Date().toISOString(),
     };
@@ -1743,76 +1975,112 @@ export const storageService = {
     db.feePayments.push(record);
     db.auditLog.push({
       id: `aud-${Date.now()}`,
-      action: "FEE_PAYMENT",
-      entity: "FeeReceipt",
+      action: "RECORD_FEE_PAYMENT",
+      entity: "FeePayment",
       entityId: receiptNumber,
-      details: `Collected ${record.amountPaid}${discountAmount > 0 ? ` (with ${discountAmount} discount: ${discountReason})` : ""} for ${record.studentName} (${record.feeCategory})`,
+      details: `Collected ₹${record.amountPaid} from ${record.admissionNumber} (${record.feeCategory})`,
       performedBy: record.receivedBy,
       timestamp: new Date().toISOString(),
     });
 
     await writeLocalDatabase(db);
-
-    if (isGoogleSheetsConfigured()) {
-      try {
-        await appendWorksheetRow(process.env.GOOGLE_SHEET_ID, "FeePayments", record);
-      } catch (err) {
-        console.error("Google Sheets FeePayments write failed:", err.message);
-      }
-    }
-
     return record;
   },
 
-  /**
-   * Pending Fee Calculation
-   * Pending = Total Fee Structure - Total Payments - Concessions/Discounts
-   */
   async getStudentFeeSummary(admissionNumber, session) {
     const student = await this.getStudentByAdmissionNumber(admissionNumber);
-    if (!student) throw new Error(`Student ${admissionNumber} not found`);
+    if (!student) {
+      throw new Error(`Student ${admissionNumber} not found.`);
+    }
 
-    const activeSession = session || student.academicSession || appConfig.defaultSession;
-    const structures = await this.getFeeStructures(activeSession, student.className);
-    const payments = await this.getFeePayments({ admissionNumber, academicSession: activeSession });
+    const currentSession = session || student.academicSession || appConfig.defaultSession;
+    const feeStructures = await this.getFeeStructures(currentSession, student.className);
+    const payments = await this.getFeePayments({
+      admissionNumber,
+      academicSession: currentSession,
+    });
 
-    const totalApplicable = structures.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
-    const totalPaid = payments.reduce((sum, p) => sum + (Number(p.amountPaid) || 0), 0);
-    const totalDiscount = payments.reduce((sum, p) => sum + (Number(p.discountAmount) || 0), 0);
+    const categoryBreakdown = {};
+    let totalApplicable = 0;
+
+    feeStructures.forEach((struct) => {
+      const cat = struct.category;
+      const amt = Number(struct.amount) || 0;
+      categoryBreakdown[cat] = {
+        category: cat,
+        applicable: amt,
+        frequency: struct.frequency,
+        paid: 0,
+        discount: 0,
+        balance: amt,
+      };
+      totalApplicable += amt;
+    });
+
+    let totalPaid = 0;
+    let totalDiscount = 0;
+
+    payments.forEach((p) => {
+      const cat = p.feeCategory;
+      const amt = Number(p.amountPaid) || 0;
+      const disc = Number(p.discountAmount || 0);
+
+      totalPaid += amt;
+      totalDiscount += disc;
+
+      if (!categoryBreakdown[cat]) {
+        categoryBreakdown[cat] = {
+          category: cat,
+          applicable: amt + disc,
+          frequency: "Custom",
+          paid: 0,
+          discount: 0,
+          balance: amt + disc,
+        };
+        totalApplicable += amt + disc;
+      }
+
+      categoryBreakdown[cat].paid += amt;
+      categoryBreakdown[cat].discount += disc;
+      categoryBreakdown[cat].balance = Math.max(
+        0,
+        categoryBreakdown[cat].applicable - (categoryBreakdown[cat].paid + categoryBreakdown[cat].discount)
+      );
+    });
+
     const totalCredited = totalPaid + totalDiscount;
-    const balance = Math.max(0, totalApplicable - totalCredited);
+    const outstandingBalance = Math.max(0, totalApplicable - totalCredited);
+    const isPaidInFull = outstandingBalance === 0;
 
     return {
       student,
-      academicSession: activeSession,
+      admissionNumber,
+      studentName: student.studentName,
+      className: student.className,
+      session: currentSession,
+      academicSession: currentSession,
       totalApplicable,
       totalPaid,
       totalDiscount,
       totalCredited,
-      outstandingBalance: balance,
-      structures,
+      outstandingBalance,
+      isPaidInFull,
+      isFullyPaid: isPaidInFull,
+      structures: feeStructures,
       payments,
-      isFullyPaid: balance === 0,
+      paymentHistory: payments,
+      categoryBreakdown: Object.values(categoryBreakdown),
     };
   },
 
-  /**
-   * High performance Batch Fee Summaries
-   * Fetches students, structures, and payments in single queries and calculates dues in-memory.
-   * Completely avoids N+1 queries.
-   */
   async getBatchStudentFeeSummaries(session, className) {
     const activeSession = session || appConfig.defaultSession;
-    const students = await this.getStudents({
-      session: activeSession,
-      className,
-      status: "Active",
-    });
+    const [students, allStructures, allPayments] = await Promise.all([
+      this.getStudents({ session: activeSession, className, status: "Active" }),
+      this.getFeeStructures(activeSession),
+      this.getFeePayments({ academicSession: activeSession }),
+    ]);
 
-    const allStructures = await this.getFeeStructures(activeSession);
-    const allPayments = await this.getFeePayments({ academicSession: activeSession });
-
-    // Group fee structures by class
     const structuresByClass = {};
     allStructures.forEach((s) => {
       const cls = s.className || "All";
@@ -1820,7 +2088,6 @@ export const storageService = {
       structuresByClass[cls].push(s);
     });
 
-    // Group payments by student admission number
     const paymentsByStudent = {};
     allPayments.forEach((p) => {
       if (!paymentsByStudent[p.admissionNumber]) paymentsByStudent[p.admissionNumber] = [];
@@ -1853,358 +2120,242 @@ export const storageService = {
   },
 
   /**
-   * Settings (School Name, Address, Contact, Affiliation)
-   * Synced directly with Google Sheets 'Settings' tab when connected
+   * Settings Module
    */
   async getSettings() {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Settings");
-        if (rows && rows.length > 0) {
-          const settingsObj = { ...appConfig.school };
-          rows.forEach((r) => {
-            if (r.key && r.value !== undefined) {
-              settingsObj[r.key] = r.value;
-            }
-          });
-          return settingsObj;
-        } else {
-          // Initialize Google Sheets Settings tab with current school defaults
-          const initialRows = Object.entries(appConfig.school).map(([key, value]) => ({
-            key,
-            value: String(value || ""),
-            updatedAt: new Date().toISOString(),
-          }));
-          await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Settings", initialRows);
-          return appConfig.school;
-        }
-      } catch (err) {
-        console.warn("Could not read Settings from Google Sheets, using fallback:", err.message);
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("SELECT data FROM school_settings WHERE id = 'school_config' LIMIT 1");
+      if (rows[0]?.data) {
+        return { ...appConfig.school, ...rows[0].data };
       }
+      return appConfig.school;
     }
 
     const db = await readLocalDatabase();
     return db.settings || appConfig.school;
   },
 
-  async updateSettings(newSettings) {
-    const current = await this.getSettings();
-    const updated = {
-      ...current,
-      ...newSettings,
+  async updateSettings(settingsPatch) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const current = await this.getSettings();
+      const merged = {
+        ...current,
+        ...settingsPatch,
+        updatedAt: new Date().toISOString(),
+      };
+      await query(
+        `INSERT INTO school_settings (id, data, updated_at)
+         VALUES ('school_config', $1::jsonb, NOW())
+         ON CONFLICT (id)
+         DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [JSON.stringify(merged)]
+      );
+      return merged;
+    }
+
+    const db = await readLocalDatabase();
+    db.settings = {
+      ...db.settings,
+      ...settingsPatch,
       updatedAt: new Date().toISOString(),
     };
-
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = Object.entries(updated).map(([key, value]) => ({
-          key,
-          value: String(value || ""),
-          updatedAt: new Date().toISOString(),
-        }));
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Settings", rows);
-      } catch (err) {
-        console.error("Failed to save Settings to Google Sheets:", err.message);
-      }
-    }
-
-    const db = await readLocalDatabase();
-    db.settings = updated;
     await writeLocalDatabase(db);
-    return updated;
+    return db.settings;
   },
 
-  // ----------------------------------------------------
-  // User & Permission Management Methods
-  // ----------------------------------------------------
+  /**
+   * User Accounts & Authentication Module (RBAC)
+   */
   async getUsers() {
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const rows = await getWorksheetData(process.env.GOOGLE_SHEET_ID, "Users");
-        if (rows && rows.length > 0) {
-          return rows.map((u) => ({
-            ...u,
-            permissions: parseUserPermissions(u.permissions),
-            status: u.status || "Active",
-          }));
-        } else {
-          // Initialize Google Sheets with existing local users or DEFAULT_USERS
-          let seedUsers = DEFAULT_USERS;
-          try {
-            const db = await readLocalDatabase();
-            if (db.users && Array.isArray(db.users) && db.users.length > 0) {
-              seedUsers = db.users;
-            }
-          } catch {}
-
-          const formattedSeed = seedUsers.map(formatUserForSheet);
-          await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Users", formattedSeed);
-          invalidateWorksheetCache("Users");
-          return seedUsers.map((u) => ({
-            ...u,
-            permissions: parseUserPermissions(u.permissions),
-            status: u.status || "Active",
-          }));
-        }
-      } catch (err) {
-        console.warn("Google Sheets Users read failed, falling back to local:", err.message);
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("SELECT * FROM users ORDER BY created_at ASC");
+      return rows.map(mapUserRow);
     }
 
     const db = await readLocalDatabase();
-    if (!db.users || !Array.isArray(db.users) || db.users.length === 0) {
-      db.users = [...DEFAULT_USERS];
-      try {
-        await writeLocalDatabase(db);
-      } catch {}
-    }
-    return db.users;
+    return db.users || DEFAULT_USERS;
   },
 
   async getUserById(id) {
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query("SELECT * FROM users WHERE id = $1 LIMIT 1", [id]);
+      return rows[0] ? mapUserRow(rows[0]) : null;
+    }
+
     const users = await this.getUsers();
     return users.find((u) => u.id === id) || null;
   },
 
   async createUser(userData) {
-    const rawEmailOrUser = (userData.email || userData.username || "").trim().toLowerCase();
-    const isEmail = rawEmailOrUser.includes("@");
-    const email = isEmail ? rawEmailOrUser : (userData.email?.trim().toLowerCase() || "");
-    const username =
-      userData.username?.trim().toLowerCase() ||
-      (!isEmail && rawEmailOrUser ? rawEmailOrUser : email ? email.split("@")[0] : `staff_${Date.now().toString(36)}`);
+    const cleanEmail = userData.email ? userData.email.toLowerCase().trim() : "";
+    const cleanUsername = (userData.username || cleanEmail.split("@")[0] || `user_${Date.now()}`)
+      .toLowerCase()
+      .trim();
 
-    const rawPassword = userData.password?.trim() || "staff123";
-    const hashedPassword = hashPassword(rawPassword);
+    const users = await this.getUsers();
+    const existing = users.find(
+      (u) =>
+        (cleanUsername && u.username?.toLowerCase() === cleanUsername) ||
+        (cleanEmail && u.email?.toLowerCase() === cleanEmail)
+    );
+    if (existing) {
+      throw new Error("User with this username or email already exists.");
+    }
 
+    const hashedPassword = hashPassword(userData.password || "password123");
     const newUser = {
-      id: userData.id || `usr-${Date.now().toString(36)}`,
-      name: userData.name?.trim() || "Staff Member",
-      username,
-      email,
+      id: `usr-${Date.now()}`,
+      name: userData.name,
+      username: cleanUsername,
+      email: cleanEmail,
       password: hashedPassword,
-      role: userData.role?.trim() || "Staff",
-      permissions: Array.isArray(userData.permissions)
-        ? userData.permissions
-        : parseUserPermissions(userData.permissions),
+      role: userData.role || "Staff",
+      permissions: Array.isArray(userData.permissions) ? userData.permissions : [],
       status: userData.status || "Active",
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
-    if (isGoogleSheetsConfigured()) {
-      try {
-        const liveUsers = await this.getUsers();
-        if (newUser.email && liveUsers.some((u) => u.email && u.email.toLowerCase() === newUser.email.toLowerCase())) {
-          throw new Error(`User with email "${newUser.email}" already exists`);
-        }
-        if (newUser.username && liveUsers.some((u) => u.username && u.username.toLowerCase() === newUser.username.toLowerCase())) {
-          throw new Error(`User with username "${newUser.username}" already exists`);
-        }
-
-        await appendWorksheetRow(
-          process.env.GOOGLE_SHEET_ID,
-          "Users",
-          formatUserForSheet(newUser)
-        );
-        invalidateWorksheetCache("Users");
-      } catch (err) {
-        if (err.message?.includes("already exists")) throw err;
-        console.error("Google Sheets createUser failed:", err.message);
-        if (!isGoogleSheetsConfigured()) throw err;
-      }
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        `INSERT INTO users (id, name, username, email, password, role, permissions, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+        [
+          newUser.id,
+          newUser.name,
+          newUser.username,
+          newUser.email,
+          newUser.password,
+          newUser.role,
+          newUser.permissions,
+          newUser.status,
+        ]
+      );
+      const { password, ...safeUser } = mapUserRow(rows[0]);
+      return safeUser;
     }
 
-    // Mirror to local database if possible
-    try {
-      const db = await readLocalDatabase();
-      if (!db.users) db.users = [...DEFAULT_USERS];
-      const existing = db.users.find((u) => u.id === newUser.id);
-      if (!existing) {
-        db.users.push(newUser);
-        if (db.auditLog) {
-          db.auditLog.push({
-            id: `aud-${Date.now()}`,
-            action: "CREATE_USER",
-            entity: "User",
-            entityId: newUser.id,
-            details: `Created user ${newUser.name} with role ${newUser.role}`,
-            performedBy: "Staff",
-            timestamp: new Date().toISOString(),
-          });
-        }
-        await writeLocalDatabase(db);
-      }
-    } catch (err) {
-      if (!isGoogleSheetsConfigured()) throw err;
-    }
+    const db = await readLocalDatabase();
+    db.users.push(newUser);
+    await writeLocalDatabase(db);
 
-    return newUser;
+    const { password, ...safeUser } = newUser;
+    return safeUser;
   },
 
   async authenticateUser(identifier, password) {
-    if (!identifier || !password) return null;
     const users = await this.getUsers();
-    const cleanId = String(identifier).trim().toLowerCase();
-    const cleanPass = String(password).trim();
+    const cleanId = String(identifier).toLowerCase().trim();
 
     const user = users.find(
-      (u) =>
-        (u.email && u.email.toLowerCase() === cleanId) ||
-        (u.username && u.username.toLowerCase() === cleanId) ||
-        (u.id && u.id.toLowerCase() === cleanId) ||
-        (u.id === "usr-admin" && (cleanId === "admin@oxfordacademy.edu.in" || cleanId === "principal@oxfordacademy.edu.in" || cleanId === "admin"))
+      (u) => u.username?.toLowerCase() === cleanId || u.email?.toLowerCase() === cleanId
     );
 
-    if (!user) return null;
-    if (!verifyPassword(cleanPass, user.password)) {
-      return null;
+    if (!user) {
+      throw new Error("Invalid username/email or password.");
     }
 
-    // Auto-upgrade legacy plaintext password in background if it wasn't hashed yet
-    if (user.password && !isPasswordHashed(user.password)) {
-      try {
-        await this.updateUser(user.id, { password: cleanPass });
-      } catch (err) {
-        console.warn("Could not upgrade user password hash:", err.message);
+    if (user.status !== "Active") {
+      throw new Error("This account has been deactivated. Please contact an administrator.");
+    }
+
+    let isValid = false;
+    if (isPasswordHashed(user.password)) {
+      isValid = verifyPassword(password, user.password);
+    } else {
+      isValid = user.password === password;
+      if (isValid) {
+        await this.updateUser(user.id, { password: hashPassword(password) });
       }
     }
 
-    return {
-      id: user.id,
-      name: user.name,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-      permissions: user.permissions,
-      status: user.status,
-    };
+    if (!isValid) {
+      throw new Error("Invalid username/email or password.");
+    }
+
+    const { password: _, ...safeUser } = user;
+    return safeUser;
   },
 
-  async updateUser(id, userData) {
-    const userUpdates = { ...userData };
-    if (userUpdates.password !== undefined) {
-      if (!userUpdates.password) {
-        delete userUpdates.password;
-      } else if (!isPasswordHashed(userUpdates.password)) {
-        userUpdates.password = hashPassword(userUpdates.password);
-      }
+  async updateUser(id, updateFields) {
+    const current = await this.getUserById(id);
+    if (!current) {
+      throw new Error(`User with ID ${id} not found.`);
     }
 
-    if (isGoogleSheetsConfigured()) {
-      const liveUsers = await this.getUsers();
-      const index = liveUsers.findIndex((u) => u.id === id);
-      if (index === -1) {
-        throw new Error(`User with ID ${id} not found`);
-      }
-
-      const updated = {
-        ...liveUsers[index],
-        ...userUpdates,
-        permissions: Array.isArray(userUpdates.permissions)
-          ? userUpdates.permissions
-          : userUpdates.permissions !== undefined
-          ? parseUserPermissions(userUpdates.permissions)
-          : liveUsers[index].permissions,
-        updatedAt: new Date().toISOString(),
-      };
-      liveUsers[index] = updated;
-
-      const formattedRows = liveUsers.map(formatUserForSheet);
-      await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Users", formattedRows);
-      invalidateWorksheetCache("Users");
-
-      try {
-        const db = await readLocalDatabase();
-        if (db.users) {
-          const localIdx = db.users.findIndex((u) => u.id === id);
-          if (localIdx >= 0) {
-            db.users[localIdx] = updated;
-            await writeLocalDatabase(db);
-          }
-        }
-      } catch {}
-
-      return updated;
+    const patch = { ...updateFields };
+    if (patch.password && !isPasswordHashed(patch.password)) {
+      patch.password = hashPassword(patch.password);
     }
 
-    const db = await readLocalDatabase();
-    if (!db.users) db.users = [...DEFAULT_USERS];
-
-    const index = db.users.findIndex((u) => u.id === id);
-    if (index === -1) {
-      throw new Error(`User with ID ${id} not found`);
-    }
-
-    const updated = {
-      ...db.users[index],
-      ...userUpdates,
+    const merged = {
+      ...current,
+      ...patch,
       updatedAt: new Date().toISOString(),
     };
 
-    db.users[index] = updated;
-    if (db.auditLog) {
-      db.auditLog.push({
-        id: `aud-${Date.now()}`,
-        action: "UPDATE_USER",
-        entity: "User",
-        entityId: id,
-        details: `Updated user ${updated.name} (${updated.role})`,
-        performedBy: "Staff",
-        timestamp: new Date().toISOString(),
-      });
-    }
-    await writeLocalDatabase(db);
-    return updated;
-  },
-
-  async deleteUser(id) {
-    if (id === "usr-admin") {
-      throw new Error("Cannot delete primary Super Admin account");
-    }
-
-    if (isGoogleSheetsConfigured()) {
-      const liveUsers = await this.getUsers();
-      const initialLen = liveUsers.length;
-      const filtered = liveUsers.filter((u) => u.id !== id);
-      if (filtered.length !== initialLen) {
-        const formattedRows = filtered.map(formatUserForSheet);
-        await setWorksheetData(process.env.GOOGLE_SHEET_ID, "Users", formattedRows);
-        invalidateWorksheetCache("Users");
-
-        try {
-          const db = await readLocalDatabase();
-          if (db.users) {
-            db.users = db.users.filter((u) => u.id !== id);
-            await writeLocalDatabase(db);
-          }
-        } catch {}
-        return true;
-      }
-      return false;
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      const rows = await query(
+        `UPDATE users SET
+           name = $2, username = $3, email = $4, password = $5,
+           role = $6, permissions = $7, status = $8, updated_at = NOW()
+         WHERE id = $1 RETURNING *`,
+        [
+          id,
+          merged.name,
+          merged.username,
+          merged.email,
+          merged.password,
+          merged.role,
+          merged.permissions || [],
+          merged.status || "Active",
+        ]
+      );
+      const { password: _, ...safeUser } = mapUserRow(rows[0]);
+      return safeUser;
     }
 
     const db = await readLocalDatabase();
-    if (!db.users) return false;
+    const idx = db.users.findIndex((u) => u.id === id);
+    db.users[idx] = merged;
+    await writeLocalDatabase(db);
 
-    const initialLen = db.users.length;
-    db.users = db.users.filter((u) => u.id !== id);
-    if (db.users.length !== initialLen) {
-      if (db.auditLog) {
-        db.auditLog.push({
-          id: `aud-${Date.now()}`,
-          action: "DELETE_USER",
-          entity: "User",
-          entityId: id,
-          details: `Deleted user ${id}`,
-          performedBy: "Staff",
-          timestamp: new Date().toISOString(),
-        });
+    const { password: _, ...safeUser } = merged;
+    return safeUser;
+  },
+
+  async deleteUser(id) {
+    const users = await this.getUsers();
+    const targetUser = users.find((u) => u.id === id);
+    if (!targetUser) {
+      throw new Error(`User with ID ${id} not found.`);
+    }
+
+    if (targetUser.role === "Admin") {
+      const activeAdmins = users.filter((u) => u.role === "Admin" && u.status === "Active" && u.id !== id);
+      if (activeAdmins.length === 0) {
+        throw new Error("Cannot delete the only active Administrator account.");
       }
-      await writeLocalDatabase(db);
+    }
+
+    if (isDatabaseConfigured()) {
+      await ensureNeonSeeded();
+      await query("DELETE FROM users WHERE id = $1", [id]);
       return true;
     }
-    return false;
+
+    const db = await readLocalDatabase();
+    const idx = db.users.findIndex((u) => u.id === id);
+    if (idx === -1) return false;
+    db.users.splice(idx, 1);
+    await writeLocalDatabase(db);
+    return true;
   },
 };
 
