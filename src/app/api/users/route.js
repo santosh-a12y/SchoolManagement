@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { storageService } from "@/services/storageService";
 
 export async function GET() {
+  await connection();
   try {
     const users = await storageService.getUsers();
     const sanitized = users.map(({ password, ...u }) => u);

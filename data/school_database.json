@@ -5168,21 +5168,6 @@
       "password": "clerk123"
     },
     {
-      "id": "usr-mvo38zqj",
-      "name": "Vikram Malhotra",
-      "email": "vikram@oxfordacademy.edu.in",
-      "role": "Senior Lab Assistant",
-      "permissions": [
-        "students.view",
-        "documents.cards"
-      ],
-      "status": "Active",
-      "createdAt": "2026-10-25T17:15:09.163Z",
-      "updatedAt": "2026-10-25T17:15:09.163Z",
-      "username": "vikram",
-      "password": "staff123"
-    },
-    {
       "id": "usr-mvo3l0t6",
       "name": "Ansh Yadav",
       "email": "",

@@ -1,7 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { storageService } from "@/services/storageService";
 
 export async function GET() {
+  await connection();
   try {
     const status = await storageService.getConnectionStatus();
     return NextResponse.json(

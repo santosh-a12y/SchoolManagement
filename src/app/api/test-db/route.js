@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { getDatabaseStatus } from "@/lib/db";
 import { getSupabaseStorageStatus } from "@/lib/supabaseStorage";
 import { storageService } from "@/services/storageService";
 
 export async function GET() {
+  await connection();
   try {
     const dbStatus = getDatabaseStatus();
     const storageStatus = getSupabaseStorageStatus();

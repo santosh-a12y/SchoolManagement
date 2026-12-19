@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { storageService } from "@/services/storageService";
 import appConfig from "@/config/appConfig";
 
 export async function GET() {
+  await connection();
   try {
     const status = await storageService.getConnectionStatus();
     const activeSession = status.activeSession || appConfig.defaultSession;
